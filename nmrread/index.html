@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title data-brand="nmrread">CCX NMRRead</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.5.2" type="image/svg+xml">
+<title data-brand="nmrread">CCX NMR Read</title>
+<link rel="icon" href="../shared/favicon.svg?v=0.6.0" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.5.2"></script>
-<script src="../shared/brand.js?v=0.5.2"></script>
-<script src="../shared/versions.js?v=0.5.2"></script>
+<script src="../shared/theme.js?v=0.6.0"></script>
+<script src="../shared/brand.js?v=0.6.0"></script>
+<script src="../shared/versions.js?v=0.6.0"></script>
 <style>
 :root{
   --bg:#1A1918; --panel:#232220; --line:#3A3835; --fg:#ECE8E1; --muted:#9A958B;
@@ -73,6 +73,12 @@ td.n{font-family:var(--mono)}
 td input{width:56px;height:22px}
 #acs{padding:8px 10px;font-size:12.5px;line-height:1.5;user-select:text}
 .x{border:0;background:transparent;color:var(--muted);padding:0 4px}.x:hover{color:var(--danger)}
+body[data-dim="2"] .d1only{display:none!important}
+body:not([data-dim="2"]) .d2only{display:none!important}
+details#acq{margin:8px 0;border:1px solid var(--line);border-radius:8px;padding:2px 10px 8px;background:var(--paper)}
+details#acq>summary{cursor:pointer;padding:6px 0;font-weight:500}
+details#acq .row>label{min-width:96px}
+.u{color:var(--muted);font-size:12px}
 #chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .pill{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:12px;padding:1px 4px 1px 9px;font:11.5px var(--mono);background:var(--paper)}
 .split{position:relative;z-index:2;background:transparent;border-radius:4px;touch-action:none}
@@ -98,16 +104,36 @@ body.dragging{user-select:none;cursor:inherit}
 <body>
 <div id="shell">
   <header id="top">
-    <a class="brand" href="../" title="All tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 18h3l2-1 2 1 2-12 2 14 2-9 1.5 7H22"/></svg><span data-brand="nmrread">CCX NMRRead</span></a>
+    <a class="brand" href="../" title="All tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 18h3l2-1 2 1 2-12 2 14 2-9 1.5 7H22"/></svg><span data-brand="nmrread">CCX NMR Read</span></a>
     <span id="sub">Open an NMR FID, process it, and export a publication-ready spectrum.</span>
     <button id="b-theme" class="btn" title="Switch to light mode">Light mode</button>
   </header>
   <div id="main">
     <aside id="side">
-      <div id="drop"><b>Drop files or a folder here</b><br>Bruker (<code>fid</code> + <code>acqus</code>), JCAMP-DX (.jdx, .dx), or a two-column text spectrum<div class="row" style="justify-content:center;margin-top:8px"><button class="btn sm" id="b-files">Open files</button><button class="btn sm" id="b-folder">Open folder</button></div></div>
+      <div id="drop"><b>Drop files or a folder here</b><br>Bruker 1D (<code>fid</code>) or 2D (<code>ser</code>), JCAMP-DX (.jdx, .dx), or a two-column text spectrum. Include <code>acqus</code> (and <code>acqu2s</code> for 2D) for automatic parameters; without them you enter the values yourself.<div class="row" style="justify-content:center;margin-top:8px"><button class="btn sm" id="b-files">Open files</button><button class="btn sm" id="b-folder">Open folder</button></div></div>
       <input type="file" id="f-files" multiple hidden><input type="file" id="f-folder" webkitdirectory hidden>
       <div id="info">No data loaded.</div>
+      <details id="acq" hidden><summary>Acquisition parameters <span id="acqnote"></span></summary>
+        <div class="row"><label for="a-nuc">Nucleus</label><select id="a-nuc"><option>1H</option><option>13C</option><option>19F</option><option>31P</option><option>15N</option><option>11B</option><option>29Si</option><option>2H</option></select></div>
+        <div class="row"><label for="a-sf">Frequency</label><input type="number" id="a-sf" step="any" min="1"><span class="u">MHz</span></div>
+        <div class="row"><label for="a-sw">Spectral width</label><input type="number" id="a-sw" step="any" min="0.01"><span class="u">ppm</span></div>
+        <div class="row"><label for="a-ctr">Centre</label><input type="number" id="a-ctr" step="any"><span class="u">ppm</span></div>
+        <div class="row"><label for="a-td">Points (TD)</label><input type="number" id="a-td" step="1" min="2" placeholder="all"></div>
+        <div class="row"><label for="a-bo">Byte order</label><select id="a-bo"><option value="0">Little-endian</option><option value="1">Big-endian</option></select><select id="a-dt"><option value="0">int32</option><option value="2">float64</option></select></div>
+        <div class="row"><label for="a-gd">Filter delay</label><input type="number" id="a-gd" step="any" min="0" value="0"><span class="u">points</span></div>
+        <div class="d2only">
+          <div class="row" style="margin-top:10px"><b style="font-size:12px">Indirect dimension (F1)</b></div>
+          <div class="row"><label for="a-nuc1">Nucleus</label><select id="a-nuc1"><option>1H</option><option>13C</option><option>19F</option><option>31P</option><option>15N</option></select></div>
+          <div class="row"><label for="a-sf1">Frequency</label><input type="number" id="a-sf1" step="any" min="1"><span class="u">MHz</span></div>
+          <div class="row"><label for="a-sw1">Spectral width</label><input type="number" id="a-sw1" step="any" min="0.01"><span class="u">ppm</span></div>
+          <div class="row"><label for="a-ctr1">Centre</label><input type="number" id="a-ctr1" step="any"><span class="u">ppm</span></div>
+          <div class="row"><label for="a-rows">Increments</label><input type="number" id="a-rows" step="1" min="2" placeholder="all"></div>
+          <div class="row"><label for="a-fn">Acquisition</label><select id="a-fn"><option value="1">QF (magnitude)</option><option value="4">States</option><option value="5">States-TPPI</option><option value="6">Echo-antiecho</option></select></div>
+        </div>
+        <div style="color:var(--muted);font-size:11.5px;margin-top:4px">Filled from acqus when it is present. Edit any value to reprocess.</div>
+      </details>
 
+      <div class="d1only">
       <h3>Processing</h3>
       <div class="row"><label for="lb">Line broadening</label><input id="lb" type="range" min="0" max="5" step="0.05" value="0.3"><span class="v" id="lbv">0.30 Hz</span></div>
       <div class="row"><label for="zf">Zero fill</label><select id="zf"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select></div>
@@ -130,13 +156,29 @@ body.dragging{user-select:none;cursor:inherit}
       <div class="row"><label for="snr">Peak threshold</label><input id="snr" type="range" min="3" max="200" step="1" value="60"><span class="v" id="snrv">60×</span></div>
       <div class="row"><button class="btn sm" id="b-autoint">Auto integrate</button><button class="btn sm" id="b-addint" title="Or Shift+drag on the spectrum">Add range</button><button class="btn sm" id="b-clrint">Clear</button></div>
 
+      </div>
+      <div class="d2only">
+      <h3>2D processing</h3>
+      <div class="row"><label for="d-win2">F2 window</label><select id="d-win2"><option value="qsine">Sine squared</option><option value="sine" selected>Sine</option><option value="exp">Exponential</option><option value="none">None</option></select><input type="number" id="d-ssb2" value="2" min="0" step="1" title="Sine shift (SSB): 2 = π/2, 0 = none"></div>
+      <div class="row"><label for="d-win1">F1 window</label><select id="d-win1"><option value="qsine">Sine squared</option><option value="sine" selected>Sine</option><option value="exp">Exponential</option><option value="none">None</option></select><input type="number" id="d-ssb1" value="2" min="0" step="1" title="Sine shift (SSB)"></div>
+      <div class="row"><label for="d-zf1">F1 zero fill</label><select id="d-zf1"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="d-auto" checked> Automatic phase (phase-sensitive data)</label></div>
+      <div class="row"><label for="d-p02">F2 phase</label><input id="d-p02" type="range" min="-180" max="180" step="1" value="0"><span class="v" id="d-p02v">0°</span></div>
+      <div class="row"><label for="d-p01">F1 phase</label><input id="d-p01" type="range" min="-180" max="180" step="1" value="0"><span class="v" id="d-p01v">0°</span></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="d-inv"> Invert sign</label><label class="chk"><input type="checkbox" id="d-fl2"> Mirror F2</label><label class="chk"><input type="checkbox" id="d-fl1"> Mirror F1</label></div>
+      <div class="row"><label for="d-ref2">Reference F2</label><input type="number" id="d-ref2" step="0.01" value="0"><label for="d-ref1" style="min-width:0">F1</label><input type="number" id="d-ref1" step="0.01" value="0"></div>
+      <h3>Contours</h3>
+      <div class="row"><label for="d-thr">Lowest level</label><input id="d-thr" type="range" min="2" max="300" step="1" value="25"><span class="v" id="d-thrv">25×</span></div>
+      <div class="row"><label for="d-nl">Levels</label><input id="d-nl" type="range" min="3" max="16" step="1" value="8"><span class="v" id="d-nlv">8</span></div>
+      <div class="row"><label class="chk"><input type="checkbox" id="d-proj" checked> Projections</label><label class="chk"><input type="checkbox" id="d-diag"> Diagonal</label><label class="chk"><input type="checkbox" id="d-mark"> Mark peaks</label></div>
+      </div>
       <h3>Publication export</h3>
       <div class="row"><label for="epage">Page</label><select id="epage"><option value="a4l" selected>A4 landscape</option><option value="a4p">A4 portrait</option><option value="prev">Same shape as the preview</option><option value="s85">Single column, 85 mm</option><option value="d180">Double column, 180 mm</option></select></div>
       <div class="row"><label for="efont">Font</label><select id="efont"><option value="Arial, Helvetica, sans-serif">Arial</option><option value="'Times New Roman', Times, serif">Times</option><option value="'IBM Plex Sans', Arial, sans-serif">IBM Plex Sans</option></select><input type="number" id="efs" value="10" min="5" max="14" step="0.5" title="Font size (pt)"><span style="color:var(--muted)">pt</span></div>
       <div class="row"><label for="elw">Line width</label><input id="elw" type="range" min="0.3" max="2" step="0.1" value="0.75"><span class="v" id="elwv">0.75 pt</span></div>
       <div class="row"><label for="ecol">Trace colour</label><select id="ecol"><option value="#000000">Black</option><option value="#1F4E9A">Blue</option><option value="#C15F3C">Orange</option></select></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="e-peaks" checked> Peak labels</label><label class="chk"><input type="checkbox" id="e-ints" checked> Integrals</label></div>
-      <div class="row"><label class="chk"><input type="checkbox" id="e-curve"> Integral curves</label><label class="chk"><input type="checkbox" id="e-info" checked> Frequency, solvent</label></div>
+      <div class="row d1only"><label class="chk"><input type="checkbox" id="e-peaks" checked> Peak labels</label><label class="chk"><input type="checkbox" id="e-ints" checked> Integrals</label></div>
+      <div class="row"><label class="chk d1only"><input type="checkbox" id="e-curve"> Integral curves</label><label class="chk"><input type="checkbox" id="e-info" checked> Frequency, solvent</label></div>
       <div class="row"><label for="etitle">Title</label><input type="text" id="etitle" placeholder="optional" style="flex:1"></div>
       <div class="row"><label class="chk"><input type="checkbox" id="e-bg"> White background (PNG)</label></div>
       <div class="row"><label for="edpi">PNG size</label><select id="edpi"><option value="300">300 dpi</option><option value="600" selected>600 dpi</option><option value="1200">1200 dpi</option></select></div>
@@ -148,16 +190,17 @@ body.dragging{user-select:none;cursor:inherit}
       <div id="stage"><div id="msg">Open a FID to begin.</div><div id="tip" hidden></div><div id="hint">Drag: zoom · Alt+drag: expansion · Shift+drag: integrate · Wheel: height · Middle-drag or Ctrl+wheel: pan · Double-click: reset</div></div>
       <div class="split h" id="sp-h" role="separator" aria-orientation="horizontal" aria-label="Resize the tables" tabindex="0" title="Drag to resize · double-click to reset"></div>
       <div id="lower">
-        <div class="card"><h4>Integrals <span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:400">H = hydrogens</span></h4><table><tbody id="itb"></tbody></table><div id="inone" style="padding:8px 10px;color:var(--muted)">None yet. Use Auto integrate or Shift+drag.</div></div>
-        <div class="card"><h4>Report <span class="sp"></span><button class="btn sm" id="b-copy">Copy</button></h4><div id="acs">—</div></div>
+        <div class="card"><h4><span id="h-int">Integrals</span> <span class="sp"></span><span id="h-int2" style="text-transform:none;letter-spacing:0;font-weight:400">H = hydrogens</span></h4><table><tbody id="itb"></tbody></table><div id="inone" style="padding:8px 10px;color:var(--muted)">None yet. Use Auto integrate or Shift+drag.</div></div>
+        <div class="card"><h4><span id="h-rep">Report</span> <span class="sp"></span><button class="btn sm" id="b-copy">Copy</button></h4><div id="acs">—</div></div>
       </div>
     </section>
   </div>
 </div>
 <div id="toast" hidden></div>
-<script src="read.js?v=0.5.2"></script>
-<script src="scene.js?v=0.5.2"></script>
-<script src="app.js?v=0.5.2"></script>
-<script src="../shared/nav.js?v=0.5.2"></script>
+<script src="read.js?v=0.6.0"></script>
+<script src="scene.js?v=0.6.0"></script>
+<script src="app.js?v=0.6.0"></script>
+<script src="app2d.js?v=0.6.0"></script>
+<script src="../shared/nav.js?v=0.6.0"></script>
 </body>
 </html>

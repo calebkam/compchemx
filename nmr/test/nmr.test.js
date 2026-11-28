@@ -61,4 +61,18 @@ near('p-nitrophenol DMSO-free',sg('4-nitrophenol',s=>s.exch)[0],5.9,.8);
 if(run('sodium acetate').c.signals.length!==2||run('methylammonium chloride').formula!=='CH6N')bad++,console.log('FAIL counter-ions');
 near('tetranitromethane C',cs('tetranitromethane')[0],130,12);
 
+{ /* 2D prediction */
+  const e=run('ethyl acetate'),t2=N.predict2D(e);
+  const hs=e.h.signals.filter(s=>!s.exch);
+  if(t2.cosy.filter(p=>p.kind==='diag').length!==hs.length)bad++,console.log('FAIL COSY diagonal count');
+  const cr=t2.cosy.filter(p=>p.kind==='cross');
+  if(cr.length!==2||Math.abs(cr[0].x-cr[1].y)>1e-9||Math.abs(cr[0].y-cr[1].x)>1e-9)bad++,console.log('FAIL COSY cross peaks symmetric (EtOAc: CH2/CH3 only)');
+  if(t2.hsqc.length!==e.c.signals.filter(s=>s.nH>0).length)bad++,console.log('FAIL HSQC one peak per protonated carbon',t2.hsqc.length);
+  const h2=t2.hmbc.filter(p=>p.kind==='hmbc'),carbonyl=e.c.signals.find(s=>s.shift>160).shift;
+  if(!h2.some(p=>Math.abs(p.y-carbonyl)<.01&&p.bonds===2))bad++,console.log('FAIL HMBC CH3 -> C=O (2J)');
+  if(!h2.some(p=>Math.abs(p.y-carbonyl)<.01&&p.bonds===3))bad++,console.log('FAIL HMBC OCH2 -> C=O (3J)');
+  const bz=N.predict2D(run('1,3-dinitrobenzene'));
+  if(!bz.cosy.some(p=>p.kind==='cross'))bad++,console.log('FAIL dinitrobenzene ring protons give COSY cross peaks');
+}
+
 console.log(bad?bad+' failed':'nmr tests passed');process.exit(bad?1:0);

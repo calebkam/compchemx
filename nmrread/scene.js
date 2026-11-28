@@ -1,7 +1,7 @@
-/* CCX NMRRead - drawing primitives and writers (SVG, PDF). Pure; works in browsers and node.
+/* CCX NMR Read - drawing primitives and writers (SVG, PDF). Pure; works in browsers and node.
    A scene is a list of primitives in CSS pixels (96 per inch), y down:
      {t:'line', x1,y1,x2,y2, lw, c, dash}   {t:'path', pts:[[x,y],...], lw, c, dash}
-     {t:'rect', x,y,w,h, fill, stroke, lw}  {t:'text', x,y, size, anchor:'start|middle|end', runs, c, rot, bold}
+     {t:'segs', segs:[[x1,y1,x2,y2],...], lw, c}   {t:'rect', x,y,w,h, fill, stroke, lw}  {t:'text', x,y, size, anchor:'start|middle|end', runs, c, rot, bold}
    Text runs: [{s:'7.26', k:'n'}], k = n (normal) | sup | sub | sym (Greek, drawn in the Symbol font in PDF). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -47,6 +47,7 @@
     for (const p of prims) {
       if (p.t === 'line') out.push('<line x1="' + f2(p.x1) + '" y1="' + f2(p.y1) + '" x2="' + f2(p.x2) + '" y2="' + f2(p.y2) + '" stroke="' + p.c + '" stroke-width="' + f2(p.lw) + '"' + da(p.dash) + '/>');
       else if (p.t === 'path') out.push('<path d="' + p.pts.map((q, i) => (i ? 'L' : 'M') + f2(q[0]) + ' ' + f2(q[1])).join('') + '" fill="none" stroke="' + p.c + '" stroke-width="' + f2(p.lw) + '" stroke-linejoin="round" stroke-linecap="round"' + da(p.dash) + '/>');
+      else if (p.t === 'segs') out.push('<path d="' + p.segs.map(g => 'M' + f2(g[0]) + ' ' + f2(g[1]) + 'L' + f2(g[2]) + ' ' + f2(g[3])).join('') + '" fill="none" stroke="' + p.c + '" stroke-width="' + f2(p.lw) + '" stroke-linecap="round"/>');
       else if (p.t === 'rect') out.push('<rect x="' + f2(p.x) + '" y="' + f2(p.y) + '" width="' + f2(p.w) + '" height="' + f2(p.h) + '" fill="' + (p.fill || 'none') + '"' + (p.stroke ? ' stroke="' + p.stroke + '" stroke-width="' + f2(p.lw || 1) + '"' : '') + '/>');
       else if (p.t === 'text') {
         let prev = 0, tsp = '';
@@ -89,6 +90,7 @@
     for (const p of prims) {
       if (p.t === 'line') { stroke(p); c.push(X(p.x1) + ' ' + Y(p.y1) + ' m ' + X(p.x2) + ' ' + Y(p.y2) + ' l S'); }
       else if (p.t === 'path') { stroke(p); c.push(p.pts.map((q, i) => X(q[0]) + ' ' + Y(q[1]) + (i ? ' l' : ' m')).join(' ') + ' S'); }
+      else if (p.t === 'segs') { stroke(p); c.push(p.segs.map(g => X(g[0]) + ' ' + Y(g[1]) + ' m ' + X(g[2]) + ' ' + Y(g[3]) + ' l').join(' ') + ' S'); }
       else if (p.t === 'rect') {
         if (p.fill) c.push(rgb(p.fill) + ' rg ' + X(p.x) + ' ' + Y(p.y + p.h) + ' ' + f2(p.w * sx) + ' ' + f2(p.h * sy) + ' re f');
         if (p.stroke) { stroke({ c: p.stroke, lw: p.lw || 1 }); c.push(X(p.x) + ' ' + Y(p.y + p.h) + ' ' + f2(p.w * sx) + ' ' + f2(p.h * sy) + ' re S'); }
@@ -118,7 +120,7 @@
       '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>',
-      '<< /Title ' + pdfStr(o.title || 'NMR spectrum') + ' /Creator (CCX NMRRead) >>'
+      '<< /Title ' + pdfStr(o.title || 'NMR spectrum') + ' /Creator (CCX NMR Read) >>'
     ];
     let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'; const offs = [];
     objs.forEach((b, i) => { offs.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + b + '\nendobj\n'; });

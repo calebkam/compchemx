@@ -1,5 +1,5 @@
 /* ============================ nmr.js ============================
-   CCX NMRSim: an empirical NMR predictor and spectrum simulator. No libraries, no network.
+   CCX NMR Sim: an empirical NMR predictor and spectrum simulator. No libraries, no network.
 
    Input : a V2000 molfile (from CCX Draw).
    Output: predicted 1H and 13C shifts, first-order multiplets and a simulated spectrum.
@@ -677,6 +677,65 @@ function predict(molfileText, opt) {
   return { G, formula: formula(G), nHtotal: nHtot, nHobserved: nHobs, h: H, c: C, notes: G.notes.slice() };
 }
 
+
+/* ------------------------------------------------------------------ 2D prediction (COSY, HSQC, HMBC) */
+/* Topological distance (bonds) from atom a to every atom, up to maxD */
+function bondDist(G, a, maxD) {
+  const d = new Map([[a, 0]]), q = [a];
+  while (q.length) { const u = q.shift(), du = d.get(u); if (du >= maxD) continue; for (const { j } of G.atoms[u].nb) if (!d.has(j)) { d.set(j, du + 1); q.push(j); } }
+  return d;
+}
+/* Returns { cosy, hsqc, hmbc }; every peak has x (F2, 1H ppm), y (F1) and w (relative intensity 0..1). */
+function predict2D(res, opt) {
+  const G = res.G, o = Object.assign({ minorJ: true, oneBond: false }, opt || {});
+  const hs = res.h.signals.filter(s => !s.exch), cAt = new Map(res.c.carbons.map(c => [c.atom, c]));
+  const byId = new Map(hs.map(s => [s.id, s]));
+  /* COSY: diagonal + symmetric cross peaks from the coupling network */
+  const cosy = [];
+  for (const s of hs) cosy.push({ x: s.shift, y: s.shift, w: 1, kind: 'diag', a: s.id, b: s.id, J: 0, atoms: s.atoms.slice() });
+  const seen = new Set();
+  for (const s of hs) for (const c of s.coupled || []) {
+    const t = byId.get(c.sig); if (!t) continue;
+    const k = Math.min(s.id, t.id) + '|' + Math.max(s.id, t.id); const big = c.J >= 3;
+    if (!big && !o.minorJ) continue;
+    if (seen.has(k)) { const e = cosy.find(q => q.kind === 'cross' && q.key === k); if (e && c.J > e.J) { e.J = c.J; e.w = big ? Math.min(1, 0.55 + c.J / 25) : 0.3; } continue; }
+    seen.add(k);
+    const w = big ? Math.min(1, 0.55 + c.J / 25) : 0.3, atoms = s.atoms.concat(t.atoms);
+    cosy.push({ x: s.shift, y: t.shift, w, kind: 'cross', a: s.id, b: t.id, J: c.J, key: k, atoms });
+    cosy.push({ x: t.shift, y: s.shift, w, kind: 'cross', a: t.id, b: s.id, J: c.J, key: k, atoms });
+  }
+  /* HSQC: one-bond H–C, merged per (H signal, carbon shift) */
+  const hsqc = [], hk = new Map();
+  for (const s of hs) for (const h of s.hs) {
+    const c = cAt.get(h.atom); if (!c) continue;
+    const key = s.id + '|' + c.shift.toFixed(1); let e = hk.get(key);
+    if (!e) { e = { x: s.shift, y: c.shift, w: 1, kind: 'hsqc', a: s.id, type: c.type, nH: c.nH, atoms: [], cAtoms: [] }; hk.set(key, e); hsqc.push(e); }
+    if (!e.atoms.includes(h.atom)) { e.atoms.push(h.atom); e.cAtoms.push(h.atom); }
+  }
+  /* HMBC: H on carbon i to carbons 2 and 3 bonds away (weaker 2J, strong 3J; aromatic 2J weakest) */
+  const hmbc = [], mk = new Map();
+  for (const s of hs) for (const h of s.hs) {
+    const d = bondDist(G, h.atom, 2), src = G.atoms[h.atom];
+    for (const [j, dd] of d) {
+      const n = dd === 0 ? 0 : dd + 1; /* H–C bonds: own carbon 0 (one-bond), others = path length + 1 */
+      const t = G.atoms[j]; if (t.el !== 'C') continue;
+      let w;
+      if (n === 0) { if (!o.oneBond) continue; w = 0.25; }
+      else if (n === 1) continue;
+      else if (n === 2) w = (src.arom && t.arom) ? 0.3 : 0.5;
+      else if (n === 3) w = 1;
+      else continue;
+      if (n === 0 && !G.atoms[j].nH) continue;
+      const c = cAt.get(j); if (!c) continue;
+      const key = s.id + '|' + c.shift.toFixed(1) + '|' + (n === 0 ? 'o' : 'm'); let e = mk.get(key);
+      if (!e) { e = { x: s.shift, y: c.shift, w, kind: n === 0 ? 'oneBond' : 'hmbc', a: s.id, bonds: n, atoms: [], cAtoms: [], pairs: [] }; mk.set(key, e); hmbc.push(e); }
+      e.w = Math.max(e.w, w); e.bonds = Math.min(e.bonds, n);
+      if (!e.atoms.includes(h.atom)) e.atoms.push(h.atom); if (!e.cAtoms.includes(j)) e.cAtoms.push(j); e.pairs.push([h.atom, j, n]);
+    }
+  }
+  return { cosy, hsqc, hmbc };
+}
+
 /* ------------------------------------------------------------------ spectrum synthesis */
 /* lines: [{ppm, w}] where w is the area of the line. Lorentzian shape, width at half height lw (Hz) at spectrometer frequency mhz. */
 function synth(lines, o) {
@@ -706,6 +765,6 @@ function cLines(sigs, mode) {
   return out;
 }
 
-const API = { parseMolfile, build, predict, synth, hLines, cLines, formula, version: '1' };
+const API = { parseMolfile, build, predict, predict2D, synth, hLines, cLines, formula, version: '1' };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.NMR = API;
 })(typeof self !== 'undefined' ? self : this);

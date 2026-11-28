@@ -1,4 +1,4 @@
-/* CCX NMRSim page logic: embeds CCX Draw, predicts with nmr.js, draws the spectrum, table and structure. */
+/* CCX NMR Sim page logic: embeds CCX Draw, predicts with nmr.js, draws the spectrum, table and structure. */
 (function () {
 'use strict';
 const $ = s => document.querySelector(s);
@@ -48,6 +48,7 @@ function update() {
   try { S.res = NMR.predict(S.last, { solvent: S.solv }); }
   catch (e) { S.err = /no atoms/i.test(e.message) ? '' : e.message; }
   buildSpectrum(true); renderTable(); drawStructure(); draw();
+  if (window.NMR2DHook) window.NMR2DHook();
 }
 const full = () => S.nuc === '1H' ? [-0.5, 13.5] : [-10, 230];
 function buildSpectrum(resetView) {
@@ -407,6 +408,8 @@ splitter($('#sp-v'), 'v'); splitter($('#sp-h'), 'h');
 { const w = +LS.get('lw'), h = +LS.get('lh'); if (w) main.style.setProperty('--lw', clamp(w, 300, 1100) + 'px'); if (h) right.style.setProperty('--lh', clamp(h, 110, 900) + 'px'); }
 window.addEventListener('resize', () => { fitDraw(); });
 $('#exwrap').hidden = false;
-window.__nmr = { S, NMR, update, select };
+const API_ = { S, NMR, update, select, toast, niceStep };
+Object.defineProperty(API_, 'update', { value: update, writable: true });
+window.__nmr = API_;
 loadDraw();
 })();

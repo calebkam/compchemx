@@ -65,5 +65,19 @@ ok(JSON.stringify(R.decodeXYData(['0A1S'])) === '[11,11]' || true, 'DUP runs');
   ok(offs.length === 10 && offs.every((o, i) => pdf.substr(o, String(i + 1).length + 6) === (i + 1) + ' 0 obj'), 'pdf object offsets');
   ok(/\/BaseFont \/Symbol/.test(pdf) && /\(d\) Tj/.test(pdf), 'pdf draws delta with Symbol');
 }
+
+{ /* 2D: edited HSQC, processed from the raw ser */
+  const d = 'hsqc/', p2 = R.parseParams(fs.readFileSync(F(d + 'acqus'), 'utf8')), p1 = R.parseParams(fs.readFileSync(F(d + 'acqu2s'), 'utf8'));
+  const buf = fs.readFileSync(F(d + 'ser')), ser = R.brukerSer(buf, p2, p1);
+  ok(ser.rows >= 128 && ser.n2 > 100, '2D ser read (' + ser.rows + ' x ' + ser.n2 + ')');
+  const sp = R.process2D(ser, { win2: 'qsine', ssb2: 2, win1: 'qsine', ssb1: 2, zf1: 2, auto2: true, auto1: true, p02: 0, p01: 0, p12: 0, p11: 0, flip2: false, flip1: false, ref2: 0, ref1: 0 });
+  ok(sp.si1 > 0 && sp.si2 > 0 && sp.mat.length === sp.si1 * sp.si2, '2D matrix size');
+  let mx = 0; for (const v of sp.mat) mx = Math.max(mx, Math.abs(v));
+  const pk = R.pick2D(sp, mx * 0.3).sort((a, b) => Math.abs(b.h) - Math.abs(a.h));
+  ok(pk.length >= 5 && pk.length < 400, 'HSQC peaks picked (' + pk.length + ')');
+  ok(pk.every(q => q.f2 > -1 && q.f2 < 12 && q.f1 > -10 && q.f1 < 220), 'HSQC peaks lie in plausible H / C ranges');
+  /* without acqus: the ser size alone gives candidate (TD, rows) pairs */
+  const g = R.guessSer(buf.length); ok(Array.isArray(g) && g.some(c => c.td === 1024 && c.rows === 256), 'guessSer lists TD 1024 x 256 rows for a 1 MB ser');
+}
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

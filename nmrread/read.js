@@ -1,4 +1,4 @@
-/* CCX NMRRead - core reader and processor (pure functions, no DOM).
+/* CCX NMR Read - core reader and processor (pure functions, no DOM).
    Reads Bruker FID directories (acqus + fid), JCAMP-DX (FID or spectrum) and
    plain CSV/text spectra; processes FIDs (digital filter removal, apodisation,
    zero filling, FFT, phasing, baseline, referencing), picks peaks, integrates. */
@@ -66,7 +66,7 @@
     const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
     const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
     const dbl = acqus.DTYPA === 2, little = acqus.BYTORDA === 0, w = dbl ? 8 : 4;
-    const total = Math.floor(u8.byteLength / w), n = Math.floor(total / 2);
+    const total = Math.floor(u8.byteLength / w), n = Math.floor(Math.min(total, acqus.TD > 0 ? acqus.TD : total) / 2);
     const re = new Float64Array(n), im = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       const o = 2 * i * w;
@@ -275,7 +275,8 @@
   }
 
   /* entropy-minimisation auto phase (ACME) */
-  function autoPhase(S) {
+  function autoPhase(S, opt) {
+    opt = opt || {};
     const n = S.re.length;
     const cost = (p0, p1) => {
       const P = phased(S, p0, p1, 0.5), re = P.re;
@@ -295,7 +296,7 @@
     let step0 = 6, step1 = 40;
     for (let it = 0; it < 24; it++) {
       let moved = false;
-      for (const [d0, d1] of [[step0, 0], [-step0, 0], [0, step1], [0, -step1]]) {
+      for (const [d0, d1] of (opt.noP1 ? [[step0, 0], [-step0, 0]] : [[step0, 0], [-step0, 0], [0, step1], [0, -step1]])) {
         const c = cost(best[0] + d0, best[1] + d1);
         if (c < bc - 1e-12) { bc = c; best = [best[0] + d0, best[1] + d1]; moved = true; }
       }
@@ -363,6 +364,161 @@
     return { ppm, y, sf: sp.sfo1 || 400, p0: 0, p1: 0 };
   }
 
+
+
+  /* guesses for data without acqus */
+  function guessByteOrder(buf) {
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), n = Math.min(512, Math.floor(u8.byteLength / 4));
+    let a = 0, b = 0;
+    for (let i = 0; i < n; i++) { a += Math.abs(dv.getInt32(i * 4, true)) / 2147483648; b += Math.abs(dv.getInt32(i * 4, false)) / 2147483648; }
+    return a <= b ? 0 : 1;
+  }
+  /* a ser file holds rows * ceil(td*4/1024)*1024 bytes; return plausible [td, rows] pairs, most likely first */
+  function guessSer(bytes) {
+    const out = [];
+    for (const td of [16384, 8192, 4096, 2048, 1024, 512, 256, 128, 64]) {
+      const rowBytes = Math.ceil(td * 4 / 1024) * 1024, rows = bytes / rowBytes;
+      if (rows >= 8 && rows <= 4096 && Number.isInteger(rows)) out.push({ td, rows });
+    }
+    return out.sort((a, b) => Math.abs(Math.log2(a.td / 2048)) - Math.abs(Math.log2(b.td / 2048)));
+  }
+
+
+  /* zero-order phase from several traces: maximise peak sharpness (sum of 4th powers of the real part), then make the total area positive */
+  function phaseSharp(traces) {
+    const score = p => {
+      const c = Math.cos(p * Math.PI / 180), sn = Math.sin(p * Math.PI / 180); let a = 0, b = 0;
+      for (const t of traces) for (let k = 0; k < t.re.length; k++) { const v = t.re[k] * c - t.im[k] * sn, v2 = v * v; a += v2; b += v2 * v2; }
+      return a ? b / (a * a) : 0;
+    };
+    let best = 0, bs = -1;
+    for (let p = 0; p < 360; p += 3) { const v = score(p); if (v > bs) { bs = v; best = p; } }
+    for (let st = 1.5; st > 0.05; st /= 2) { for (const d of [-st, st]) { const v = score(best + d); if (v > bs) { bs = v; best += d; } } }
+    const c = Math.cos(best * Math.PI / 180), sn = Math.sin(best * Math.PI / 180); let area = 0;
+    for (const t of traces) for (let k = 0; k < t.re.length; k++) area += t.re[k] * c - t.im[k] * sn;
+    if (area < 0) best += 180;
+    return ((best + 180) % 360 + 360) % 360 - 180;
+  }
+
+  /* ---------- 2D (Bruker ser) ---------- */
+  /* p2: acqus (direct dimension), p1: acqu2s (indirect dimension, may be {}) */
+  function brukerSer(buf, p2, p1) {
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    const dbl = p2.DTYPA === 2, little = p2.BYTORDA === 0, w = dbl ? 8 : 4, blk = 1024 / w;
+    const td2 = p2.TD, rowVals = Math.ceil(td2 / blk) * blk, total = Math.floor(u8.byteLength / w);
+    let rows = Math.floor(total / rowVals);
+    if (p1 && p1.TD > 0 && p1.TD < rows) rows = p1.TD;
+    const n2 = td2 >> 1, re = new Float64Array(rows * n2), im = new Float64Array(rows * n2);
+    for (let r = 0; r < rows; r++) for (let i = 0; i < n2; i++) {
+      const o = (r * rowVals + 2 * i) * w;
+      re[r * n2 + i] = dbl ? dv.getFloat64(o, little) : dv.getInt32(o, little);
+      im[r * n2 + i] = dbl ? dv.getFloat64(o + w, little) : dv.getInt32(o + w, little);
+    }
+    const sw2 = p2.SW_h, sf2 = p2.SFO1 || p2.BF1, bf2 = p2.BF1 || sf2;
+    const sf1 = p1.SFO1 || p1.BF1 || sf2, bf1 = p1.BF1 || sf1, sw1 = p1.SW ? p1.SW * sf1 : (p1.SW_h || sw2);
+    return {
+      kind: 'ser', rows, n2, re, im, sw2, sf2, bf2, o2: p2.O1 || 0, sw1, sf1, bf1, o1: p1.O1 || 0,
+      nuc2: (p2.NUC1 || '1H').replace(/[<>]/g, ''), nuc1: (p1.NUC1 || p2.NUC1 || '1H').replace(/[<>]/g, ''),
+      fnmode: p1.FnMODE === undefined ? 1 : p1.FnMODE, grpdly: groupDelay(p2), pulprog: p2.PULPROG || '', solvent: p2.SOLVENT || '', params: p2, params1: p1
+    };
+  }
+  function win(type, n, ssb, lb, sw) {
+    const w = new Float64Array(n);
+    const off = ssb >= 2 ? 1 / ssb : 0;
+    for (let i = 0; i < n; i++) {
+      const t = n > 1 ? i / (n - 1) : 0, a = Math.PI * (off + (1 - off) * t);
+      w[i] = type === 'sine' ? Math.sin(a) : type === 'qsine' ? Math.pow(Math.sin(a), 2) : type === 'exp' ? Math.exp(-Math.PI * lb * i / sw) : 1;
+    }
+    return w;
+  }
+  const D2 = { win2: 'sine', ssb2: 2, lb2: 1, win1: 'sine', ssb1: 2, lb1: 1, zf2: 1, zf1: 2, max2: 2048, max1: 1024, auto2: true, p02: 0, p12: 0, auto1: true, p01: 0, p11: 0, flip2: false, flip1: false, mode: null, ref2: 0, ref1: 0 };
+  /* the Bruker FnMODE codes: 1 QF, 2 QSEQ, 3 TPPI, 4 States, 5 States-TPPI, 6 Echo-Antiecho */
+  const MODES = { 1: 'qf', 2: 'qseq', 3: 'tppi', 4: 'states', 5: 'states-tppi', 6: 'echo-antiecho' };
+
+  function process2D(ser, o) {
+    o = Object.assign({}, D2, o);
+    const mode = o.mode || MODES[ser.fnmode] || 'qf', sens = mode !== 'qf' && mode !== 'qseq';
+    const rows = ser.rows, n2 = ser.n2;
+    /* F2: each row */
+    const probe = removeDigitalFilter({ re: ser.re.subarray(0, n2), im: ser.im.subarray(0, n2), n: n2, grpdly: ser.grpdly, filter: true });
+    const m2 = probe.n, size2 = Math.min(o.max2, pow2(Math.max(m2, Math.round(m2 * o.zf2)))), w2 = win(o.win2, m2, o.ssb2, o.lb2, ser.sw2);
+    const SR = [], SI = [];
+    for (let r = 0; r < rows; r++) {
+      const f = removeDigitalFilter({ re: ser.re.subarray(r * n2, (r + 1) * n2), im: ser.im.subarray(r * n2, (r + 1) * n2), n: n2, grpdly: ser.grpdly, filter: true });
+      const re = new Float64Array(size2), im = new Float64Array(size2);
+      for (let i = 0; i < m2; i++) { const g = w2[i] * (i === 0 ? 0.5 : 1); re[i] = f.re[i] * g; im[i] = f.im[i] * g; }
+      fft(re, im, false);
+      const half = size2 >> 1, R = new Float64Array(size2), I = new Float64Array(size2);
+      for (let k = 0; k < size2; k++) { const s = (k + half) % size2; R[k] = re[s]; I[k] = im[s]; }
+      if (!o.flip2) { R.reverse(); I.reverse(); }
+      SR.push(R); SI.push(I);
+    }
+    /* F2 phase from the strongest row (phase-sensitive data only) */
+    let p02 = 0, p12 = 0;
+    if (sens) {
+      if (o.auto2) {
+        /* the first increments (t1 = 0) carry the F2 phase unmodulated */
+        const use = mode === 'echo-antiecho' ? [0, 1] : [0];
+        p02 = phaseSharp(use.map(r => ({ re: SR[r], im: SI[r] }))); p12 = 0;
+      } else { p02 = o.p02; p12 = o.p12; }
+      for (let r = 0; r < rows; r++) { const P = phased({ re: SR[r], im: SI[r] }, p02, p12, 0.5); SR[r] = P.re; SI[r] = P.im; }
+    }
+    /* F1 complex points */
+    const pairs = mode === 'qf' || mode === 'qseq' ? 1 : 2, n1 = Math.floor(rows / pairs);
+    const size1 = Math.min(o.max1, pow2(Math.max(n1, Math.round(n1 * o.zf1)))), w1 = win(o.win1, n1, o.ssb1, o.lb1, ser.sw1);
+    const mat = new Float32Array(size1 * size2), half1 = size1 >> 1;
+    const colR = new Float64Array(size1), colI = new Float64Array(size1);
+    const cplx = sens ? new Float64Array(size1 * size2 * 2) : null; /* phase-sensitive keeps complex columns for F1 phasing */
+    for (let j = 0; j < size2; j++) {
+      colR.fill(0); colI.fill(0);
+      for (let k = 0; k < n1; k++) {
+        let zr, zi;
+        if (pairs === 1) { zr = SR[k][j]; zi = SI[k][j]; }
+        else if (mode === 'echo-antiecho') { const a = 2 * k, b = 2 * k + 1; zr = SR[a][j] + SR[b][j]; zi = SI[a][j] - SI[b][j]; }
+        else { zr = SR[2 * k][j]; zi = SR[2 * k + 1][j]; }
+        if (mode === 'states-tppi' || mode === 'tppi') { if (k & 1) { zr = -zr; zi = -zi; } }
+        const g = w1[k] * (k === 0 ? 0.5 : 1);
+        colR[k] = zr * g; colI[k] = zi * g;
+      }
+      fft(colR, colI, false);
+      for (let k = 0; k < size1; k++) {
+        const s = (k + half1) % size1, idx = o.flip1 ? size1 - 1 - k : k;
+        if (sens) { cplx[(idx * size2 + j) * 2] = colR[s]; cplx[(idx * size2 + j) * 2 + 1] = colI[s]; }
+        else mat[idx * size2 + j] = Math.hypot(colR[s], colI[s]);
+      }
+    }
+    let p01 = 0, p11 = 0;
+    if (sens) {
+      const cols = []; for (let j = 0; j < size2; j++) { let e = 0; for (let k = 0; k < size1; k++) e += Math.abs(cplx[(k * size2 + j) * 2]) + Math.abs(cplx[(k * size2 + j) * 2 + 1]); cols.push([e, j]); }
+      cols.sort((a, b) => b[0] - a[0]);
+      if (o.auto1) {
+        p01 = phaseSharp(cols.slice(0, 12).map(q => { const cr = new Float64Array(size1), ci = new Float64Array(size1); for (let k = 0; k < size1; k++) { cr[k] = cplx[(k * size2 + q[1]) * 2]; ci[k] = cplx[(k * size2 + q[1]) * 2 + 1]; } return { re: cr, im: ci }; })); p11 = 0;
+      } else { p01 = o.p01; p11 = o.p11; }
+      const a0 = p01 * Math.PI / 180, a1 = p11 * Math.PI / 180;
+      for (let k = 0; k < size1; k++) {
+        const a = a0 + a1 * (k / size1 - 0.5), c = Math.cos(a), sn = Math.sin(a);
+        for (let j = 0; j < size2; j++) { const re = cplx[(k * size2 + j) * 2], im = cplx[(k * size2 + j) * 2 + 1]; mat[k * size2 + j] = re * c - im * sn; }
+      }
+    }
+    const ppm2 = new Float64Array(size2), ppm1 = new Float64Array(size1);
+    const c2 = ser.o2 / ser.bf2 + (o.ref2 || 0), s2 = ser.sw2 / ser.sf2, c1 = ser.o1 / ser.bf1 + (o.ref1 || 0), s1 = ser.sw1 / ser.sf1;
+    for (let k = 0; k < size2; k++) ppm2[k] = c2 + s2 / 2 - s2 * k / size2;
+    for (let k = 0; k < size1; k++) ppm1[k] = c1 + s1 / 2 - s1 * k / size1;
+    return { mat, si1: size1, si2: size2, ppm1, ppm2, mode, sens, p02, p12, p01, p11, nuc1: ser.nuc1, nuc2: ser.nuc2, sf1: ser.sf1, sf2: ser.sf2 };
+  }
+
+  /* local maxima of |value| above thr, with sign */
+  function pick2D(sp, thr) {
+    const { mat, si1, si2 } = sp, out = [];
+    for (let i = 1; i < si1 - 1; i++) for (let j = 1; j < si2 - 1; j++) {
+      const v = mat[i * si2 + j], a = Math.abs(v); if (a < thr) continue;
+      let ok = true;
+      for (let di = -1; di <= 1 && ok; di++) for (let dj = -1; dj <= 1; dj++) if ((di || dj) && Math.abs(mat[(i + di) * si2 + j + dj]) > a) { ok = false; break; }
+      if (ok) out.push({ i, j, f2: sp.ppm2[j], f1: sp.ppm1[i], h: v });
+    }
+    return out.sort((a, b) => Math.abs(b.h) - Math.abs(a.h));
+  }
+
   /* ---------- noise, peaks, integrals ---------- */
   function noiseLevel(y) {
     const n = y.length, seg = Math.max(64, n >> 6), sds = [];
@@ -402,5 +558,5 @@
     throw new Error('Unsupported file type: ' + name);
   }
 
-  return { DSP, parseParams, groupDelay, fft, readBrukerFid, fidFromBruker, removeDigitalFilter, parseJcamp, parseXY, decodeXYData, readAny, transform, phased, autoPhase, baselineCorrect, process, fromSpectrum, noiseLevel, pickPeaks, integrate, SOLVENT_1H, SOLVENT_13C, DEF };
+  return { DSP, parseParams, groupDelay, fft, readBrukerFid, fidFromBruker, brukerSer, guessByteOrder, guessSer, process2D, pick2D, win, removeDigitalFilter, parseJcamp, parseXY, decodeXYData, readAny, transform, phased, autoPhase, baselineCorrect, process, fromSpectrum, noiseLevel, pickPeaks, integrate, SOLVENT_1H, SOLVENT_13C, DEF };
 });

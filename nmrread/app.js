@@ -1,4 +1,4 @@
-/* CCX NMRRead - page logic: load, process, view, integrate, export. */
+/* CCX NMR Read - page logic: load, process, view, integrate, export. */
 (function () {
   'use strict';
   const R = window.NMRRead, $ = id => document.getElementById(id);
@@ -35,34 +35,84 @@
     return out;
   }
   const dirOf = p => p.replace(/[^/]*$/, '');
+  /* ---------- acquisition parameters (acqus is recommended, not required) ---------- */
+  const NUC = { '1H': 1, '13C': 1, '19F': 1, '31P': 1, '15N': 1, '11B': 1, '29Si': 1, '2H': 1 };
+  const num = (id, d) => { const v = parseFloat($(id).value); return isFinite(v) ? v : d; };
+  function setNuc(id, n) { n = (n || '1H').replace(/[<>]/g, ''); if (!NUC[n]) { const o = document.createElement('option'); o.textContent = n; $(id).appendChild(o); } $(id).value = n; }
+  function acqFill() {
+    const raw = S.raw, p = raw.p, p1 = raw.p1, d = $('acq');
+    d.hidden = false; d.open = !p; $('acqnote').textContent = p ? '(from acqus)' : '(no acqus: enter by hand)';
+    const sf = p ? (p.SFO1 || p.BF1 || 400) : 400, bf = p ? (p.BF1 || sf) : sf;
+    setNuc('a-nuc', p ? p.NUC1 : '1H');
+    $('a-sf').value = sf; $('a-sw').value = p && p.SW_h ? +(p.SW_h / sf).toFixed(6) : 20; $('a-ctr').value = p && p.O1 !== undefined ? +((p.O1 || 0) / bf).toFixed(6) : 6;
+    $('a-bo').value = p && p.BYTORDA !== undefined ? p.BYTORDA : R.guessByteOrder(raw.buf); $('a-dt').value = p && p.DTYPA === 2 ? 2 : 0;
+    $('a-gd').value = p ? +R.groupDelay(p).toFixed(4) : 0;
+    $('a-td').value = p && p.TD ? p.TD : '';
+    if (raw.kind === 'ser') {
+      const g = R.guessSer(raw.buf.length)[0];
+      if (!p) { $('a-td').value = g ? g.td : 2048; }
+      const sf1 = p1 ? (p1.SFO1 || p1.BF1 || sf) : sf, bf1 = p1 ? (p1.BF1 || sf1) : sf1;
+      setNuc('a-nuc1', p1 ? p1.NUC1 : $('a-nuc').value);
+      $('a-sf1').value = sf1; $('a-sw1').value = p1 && p1.SW ? +p1.SW.toFixed(6) : (p1 && p1.SW_h ? +(p1.SW_h / sf1).toFixed(6) : $('a-sw').value);
+      $('a-ctr1').value = p1 && p1.O1 !== undefined ? +((p1.O1 || 0) / bf1).toFixed(6) : $('a-ctr').value;
+      $('a-rows').value = p1 && p1.TD ? p1.TD : (g ? g.rows : '');
+      $('a-fn').value = p1 && [1, 4, 5, 6].indexOf(p1.FnMODE) >= 0 ? p1.FnMODE : (p1 && p1.FnMODE === 3 ? 5 : 1);
+    }
+  }
+  function formParams() {
+    const sf = num('a-sf', 400), base = Object.assign({}, S.raw.p || {});
+    return Object.assign(base, { TD: num('a-td', 0) || undefined, SW_h: num('a-sw', 10) * sf, SFO1: sf, BF1: sf, O1: num('a-ctr', 0) * sf, BYTORDA: +$('a-bo').value, DTYPA: +$('a-dt').value, GRPDLY: num('a-gd', 0), DSPFVS: 0, DECIM: 0, NUC1: $('a-nuc').value });
+  }
+  function formParams1() {
+    const sf = num('a-sf1', 400), base = Object.assign({}, S.raw.p1 || {});
+    return Object.assign(base, { TD: num('a-rows', 0) || undefined, SW: num('a-sw1', 10), SW_h: num('a-sw1', 10) * sf, SFO1: sf, BF1: sf, O1: num('a-ctr1', 0) * sf, NUC1: $('a-nuc1').value, FnMODE: +$('a-fn').value });
+  }
+  function openFid(resetView) {
+    S.fid = R.readBrukerFid(S.raw.buf, formParams()); S.kind = 'fid'; S.nuc = S.fid.nuc;
+    fillSolvents(); preselectSolvent(S.fid.solvent);
+    setControls(true); recompute(resetView);
+  }
+  function setDim(d) { S.dim = d; document.body.dataset.dim = String(d); $('h-int').textContent = d === 2 ? 'Cross peaks' : 'Integrals'; $('h-int2').textContent = d === 2 ? 'δ F2, δ F1' : 'H = hydrogens'; $('h-rep').textContent = d === 2 ? 'Peak list' : 'Report'; }
+  let acqT = 0;
+  function onAcq() {
+    if (!S.raw) return;
+    clearTimeout(acqT);
+    acqT = setTimeout(() => { try { if (S.raw.kind === 'fid') { S.refShift = 0; openFid(true); } else window.NMRRead2D.open(S.raw, formParams(), formParams1(), true); } catch (e) { toast(e.message || String(e)); console.error(e); } }, 250);
+  }
   async function load(list) {
     try {
       const lc = list.map(x => Object.assign(x, { n: x.file.name.toLowerCase() }));
-      if (lc.some(x => x.n === 'ser') && !lc.some(x => x.n === 'fid')) throw new Error('This looks like 2D data (ser). NMRRead reads 1D data only.');
-      const fids = lc.filter(x => x.n === 'fid').sort((a, b) => a.path.length - b.path.length);
-      let fid = null, title = '';
+      const byName = n => lc.filter(x => x.n === n).sort((a, b) => a.path.length - b.path.length);
+      const fids = byName('fid'), sers = byName('ser');
+      const near = (f, n) => { const c = byName(n); return c.find(x => dirOf(x.path) === dirOf(f.path)) || (c.length === 1 ? c[0] : null); };
+      const parse = async x => x ? R.parseParams(await x.file.text()) : null;
       if (fids.length) {
-        const f = fids[0], dir = dirOf(f.path), aq = lc.find(x => x.n === 'acqus' && dirOf(x.path) === dir) || lc.find(x => x.n === 'acqus');
-        if (!aq) throw new Error('Found a fid but no acqus file next to it. Open the whole experiment folder, or add acqus.');
-        const p = R.parseParams(await aq.file.text());
-        if (p.SW_h === undefined || !p.TD) throw new Error('acqus is missing SW_h or TD.');
-        fid = R.readBrukerFid(await f.file.arrayBuffer(), p);
-        title = f.path;
+        const f = fids[0], p = await parse(near(f, 'acqus'));
+        S.raw = { kind: 'fid', buf: new Uint8Array(await f.file.arrayBuffer()), p };
+        S.title = f.path; S.meta = {}; S.refShift = 0; S.ints = []; S.exps = []; S.masks = []; S.scale = null; S.vz = 1; S.auto = true;
+        $('b-auto').classList.add('on'); $('flip').checked = false;
+        setDim(1); acqFill();
         if (fids.length > 1) toast('Opened ' + f.path + ' (' + fids.length + ' experiments found)');
-        S.meta = {};
+        else if (!p) toast('No acqus found. Check the acquisition parameters below.');
+        openFid(true);
+      } else if (sers.length) {
+        const f = sers[0], p = await parse(near(f, 'acqus')), p1 = await parse(near(f, 'acqu2s'));
+        S.raw = { kind: 'ser', buf: new Uint8Array(await f.file.arrayBuffer()), p, p1 };
+        S.title = f.path; S.meta = {}; S.fid = null;
+        setDim(2); acqFill();
+        if (!p || !p1) toast('acqus' + (!p && !p1 ? ' and acqu2s' : !p ? '' : ' (acqu2s)') + ' not found. Check the acquisition parameters below.');
+        window.NMRRead2D.open(S.raw, formParams(), formParams1(), true);
       } else {
         const f = lc.find(x => /\.(jdx|dx|jcm|jcamp|csv|txt|tsv|xy)$/.test(x.n));
-        if (!f) throw new Error('No readable data found. Use a Bruker folder (fid + acqus), a .jdx/.dx file, or a two-column text file.');
+        if (!f) throw new Error('No readable data found. Use a Bruker folder (fid or ser), a .jdx/.dx file, or a two-column text file.');
         const d = R.readAny(f.file.name, await f.file.text());
-        title = f.file.name;
-        if (d.kind === 'fid') fid = d; else { setSpectrum(d, title); return; }
+        S.raw = null; $('acq').hidden = true; setDim(1); S.title = f.file.name;
+        if (d.kind === 'fid') {
+          S.fid = d; S.kind = 'fid'; S.refShift = 0; S.ints = []; S.exps = []; S.masks = []; S.scale = null; S.vz = 1; S.auto = true; S.nuc = d.nuc;
+          $('b-auto').classList.add('on'); $('flip').checked = false;
+          fillSolvents(); preselectSolvent(d.solvent); setControls(true); recompute(true);
+        } else setSpectrum(d, S.title);
       }
-      S.fid = fid; S.kind = 'fid'; S.title = title; S.refShift = 0; S.ints = []; S.exps = []; S.masks = []; S.scale = null; S.vz = 1;
-      $('b-auto').classList.add('on'); S.auto = true; $('flip').checked = false;
-      S.nuc = fid.nuc;
-      fillSolvents(); preselectSolvent(fid.solvent);
-      setControls(true);
-      recompute(true);
     } catch (e) { toast(e.message || String(e)); console.error(e); }
   }
   function setSpectrum(d, title) {
@@ -307,13 +357,14 @@
   }
 
   function draw() {
+    if (S.dim === 2) { if (window.NMRRead2D) window.NMRRead2D.draw(); return; }
     if (!S.y) return;
     const W = stage.clientWidth, H = stage.clientHeight - 22; if (W < 50 || H < 50) return;
     const small = W < 520, font = css('--ui');
     mw.font = font;
     const b = build(W, H, { fs: small ? 10 : 11.5, lw: 1.1, col: css('--trace'), fg: css('--muted'), labels: $('e-peaks').checked, ints: $('e-ints').checked, curve: $('e-curve').checked, info: $('e-info').checked, title: $('etitle').value });
     lay = b.lay;
-    if (svgEl) svgEl.remove();
+    stage.querySelectorAll('svg').forEach(e => e.remove());
     const t = document.createElement('div'); t.innerHTML = SC.toSVG(b.prims, W, H, { font });
     svgEl = t.firstChild; svgEl.setAttribute('preserveAspectRatio', 'none'); svgEl.style.height = H + 'px'; svgEl.style.top = '0';
     stage.insertBefore(svgEl, stage.firstChild);
@@ -335,6 +386,7 @@
     if (S.mode) toast(S.mode === 'exp' ? 'Drag across the region to expand' : 'Drag across the region to suppress');
   }
   stage.addEventListener('pointerdown', e => {
+    if (S.dim === 2) return;
     if (!lay || !S.y) return;
     e.preventDefault(); getSelection().removeAllRanges();
     const r = stage.getBoundingClientRect(), x = e.clientX - r.left;
@@ -343,6 +395,7 @@
     drag = { mode: e.shiftKey ? 'int' : e.altKey ? 'exp' : S.mode || 'zoom', x, x0: x, moved: false }; stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {
+    if (S.dim === 2) return;
     if (!lay || !S.y) return;
     const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
     if (drag) {
@@ -356,6 +409,7 @@
   });
   stage.addEventListener('pointerleave', () => { $('tip').hidden = true; });
   stage.addEventListener('pointerup', e => {
+    if (S.dim === 2) return;
     if (!drag || !lay) return;
     const r = stage.getBoundingClientRect(), x = e.clientX - r.left, d = drag; drag = null;
     if (sel) sel.hidden = true;
@@ -369,10 +423,10 @@
     else if (d.mode === 'mask') { S.masks.push({ hi, lo }); if (S.mode === 'mask') setMode('mask'); finishSpectrum(false); }
     else { S.view = [hi, lo]; draw(); }
   });
-  stage.addEventListener('dblclick', () => { if (S.y) { S.view = fullView(); S.vz = 1; draw(); } });
+  stage.addEventListener('dblclick', () => { if (S.dim !== 2 && S.y) { S.view = fullView(); S.vz = 1; draw(); } });
   stage.addEventListener('selectstart', e => e.preventDefault());
   stage.addEventListener('wheel', e => {
-    if (!S.y) return; e.preventDefault();
+    if (S.dim === 2 || !S.y) return; e.preventDefault();
     if (e.ctrlKey || e.metaKey) { const sp = S.view[0] - S.view[1], d = (e.deltaY > 0 ? 1 : -1) * sp * 0.08; S.view = [S.view[0] + d, S.view[1] + d]; }
     else S.vz = Math.max(0.05, Math.min(400, S.vz * Math.exp(-e.deltaY * 0.0015)));
     redraw();
@@ -461,7 +515,7 @@
 
   /* ---------- export ---------- */
   function shift(prims, dx, dy) {
-    return prims.map(p => p.t === 'line' ? Object.assign({}, p, { x1: p.x1 + dx, x2: p.x2 + dx, y1: p.y1 + dy, y2: p.y2 + dy }) : p.t === 'path' ? Object.assign({}, p, { pts: p.pts.map(q => [q[0] + dx, q[1] + dy]) }) : Object.assign({}, p, { x: p.x + dx, y: p.y + dy }));
+    return prims.map(p => p.t === 'segs' ? Object.assign({}, p, { segs: p.segs.map(g => [g[0] + dx, g[1] + dy, g[2] + dx, g[3] + dy]) }) : p.t === 'line' ? Object.assign({}, p, { x1: p.x1 + dx, x2: p.x2 + dx, y1: p.y1 + dy, y2: p.y2 + dy }) : p.t === 'path' ? Object.assign({}, p, { pts: p.pts.map(q => [q[0] + dx, q[1] + dy]) }) : Object.assign({}, p, { x: p.x + dx, y: p.y + dy }));
   }
   function pageMM() {
     const v = $('epage').value;
@@ -475,20 +529,22 @@
   function exportScene() {
     const pg = pageMM(), k = 96 / 25.4, pt = 96 / 72, font = $('efont').value; mw.font = font;
     const W = Math.round(pg.mm[0] * k), H = Math.round(pg.mm[1] * k), m = Math.round(pg.m * k);
-    const b = build(W - 2 * m, H - 2 * m, { fs: +$('efs').value * pt, lw: +$('elw').value * pt, col: $('ecol').value, fg: '#000000', labels: $('e-peaks').checked, ints: $('e-ints').checked, curve: $('e-curve').checked, info: $('e-info').checked, title: $('etitle').value });
+    const bo = { fs: +$('efs').value * pt, lw: +$('elw').value * pt, col: $('ecol').value, fg: '#000000', labels: $('e-peaks').checked, ints: $('e-ints').checked, curve: $('e-curve').checked, info: $('e-info').checked, title: $('etitle').value, exportMode: true };
+    const b = S.dim === 2 ? window.NMRRead2D.build(W - 2 * m, H - 2 * m, bo) : build(W - 2 * m, H - 2 * m, bo);
     return { prims: m ? shift(b.prims, m, m) : b.prims, W, H, mm: pg.mm, font };
   }
+  const has = () => S.dim === 2 ? !!S.sp : !!S.y;
   function save(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   const baseName = () => (S.title || 'spectrum').replace(/\.[^.]*$/, '').replace(/[^\w.-]+/g, '_').replace(/_?fid$/i, '') || 'spectrum';
   $('b-pdf').onclick = () => {
-    if (!S.y) return toast('Open data first.');
+    if (!has()) return toast('Open data first.');
     const e = exportScene(), serif = /Times/.test(e.font);
     const u8 = SC.toPDF(e.prims, e.W, e.H, { mm: e.mm, serif, title: baseName(), bg: $('e-bg').checked ? '#ffffff' : null, mw: (s, sz, b) => mw(s, sz, b, e.font) });
     save(new Blob([u8], { type: 'application/pdf' }), baseName() + '.pdf');
   };
-  $('b-svg').onclick = () => { if (!S.y) return toast('Open data first.'); const e = exportScene(); save(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + SC.toSVG(e.prims, e.W, e.H, { font: e.font, mm: e.mm, bg: $('e-bg').checked ? '#ffffff' : null })], { type: 'image/svg+xml' }), baseName() + '.svg'); };
+  $('b-svg').onclick = () => { if (!has()) return toast('Open data first.'); const e = exportScene(); save(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + SC.toSVG(e.prims, e.W, e.H, { font: e.font, mm: e.mm, bg: $('e-bg').checked ? '#ffffff' : null })], { type: 'image/svg+xml' }), baseName() + '.svg'); };
   $('b-png').onclick = () => {
-    if (!S.y) return toast('Open data first.');
+    if (!has()) return toast('Open data first.');
     const e = exportScene(), dpi = +$('edpi').value, cw = Math.round(e.mm[0] / 25.4 * dpi), ch = Math.round(e.mm[1] / 25.4 * dpi);
     const img = new Image();
     img.onload = () => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d'); if ($('e-bg').checked) { g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch); } g.drawImage(img, 0, 0, cw, ch); c.toBlob(bl => save(bl, baseName() + '_' + dpi + 'dpi.png'), 'image/png'); };
@@ -522,8 +578,9 @@
   ['dragleave', 'drop'].forEach(t => window.addEventListener(t, e => { if (t === 'drop' || e.target === document.documentElement) dz.classList.remove('over'); }));
   window.addEventListener('drop', async e => { e.preventDefault(); dz.classList.remove('over'); load(await fromDrop(e.dataTransfer)); });
   new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  for (const id of ['a-nuc', 'a-sf', 'a-sw', 'a-ctr', 'a-td', 'a-bo', 'a-dt', 'a-gd', 'a-nuc1', 'a-sf1', 'a-sw1', 'a-ctr1', 'a-rows', 'a-fn']) $(id).addEventListener('change', onAcq);
   setControls(false); fillSolvents(); renderChips();
 
   /* test hook */
-  window.NMRReadApp = { S, load, recompute, build, exportScene, autoInt, draw, finishSpectrum };
+  window.NMRReadApp = { S, $, toast, css, mw, niceStep, bsearch, nucRich, shift: null, load, recompute, build, exportScene, autoInt, draw, finishSpectrum };
 })();

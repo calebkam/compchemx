@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title data-brand="nmr">CCX NMRSim</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.5.2" type="image/svg+xml">
+<title data-brand="nmr">CCX NMR Sim</title>
+<link rel="icon" href="../shared/favicon.svg?v=0.6.0" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.5.2"></script>
-<script src="../shared/brand.js?v=0.5.2"></script>
-<script src="../shared/versions.js?v=0.5.2"></script>
+<script src="../shared/theme.js?v=0.6.0"></script>
+<script src="../shared/brand.js?v=0.6.0"></script>
+<script src="../shared/versions.js?v=0.6.0"></script>
 <style>
 :root{
   --bg:#1A1918; --panel:#232220; --line:#3A3835; --fg:#ECE8E1; --muted:#9A958B;
@@ -67,7 +67,7 @@ select,input[type=number]{height:28px;border:1px solid var(--line);background:va
 input[type=range]{accent-color:var(--accent);width:110px}
 .chk{display:inline-flex;align-items:center;gap:5px;color:var(--fg)}
 #specbox{position:relative;min-height:0;border:1px solid var(--line);border-radius:10px;background:var(--stage);overflow:hidden}
-#spec{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+#spec,#spec2{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
 #hint{position:absolute;left:10px;right:10px;bottom:4px;color:var(--muted);font-size:11px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font:12px var(--mono);white-space:nowrap}
 #msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:20px}
@@ -100,7 +100,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--accent-soft)}tr.row.sel t
 <body>
 <div id="shell">
   <header id="top">
-    <a class="brand" href="../" title="All tools" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 18h3l2-1 2 1 2-12 2 14 2-9 1.5 7H22"/></svg><span data-brand="nmr">CCX NMRSim</span></a>
+    <a class="brand" href="../" title="All tools" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 18h3l2-1 2 1 2-12 2 14 2-9 1.5 7H22"/></svg><span data-brand="nmr">CCX NMR Sim</span></a>
     <span id="sub">Draw a molecule on the left. The predicted spectrum updates as you draw.</span>
     <button id="b-theme" class="btn" title="Switch light / dark">Theme</button>
   </header>
@@ -109,10 +109,11 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--accent-soft)}tr.row.sel t
     <div class="split v" id="sp-v" role="separator" aria-orientation="vertical" aria-label="Resize the editor column" tabindex="0" title="Drag to resize · double-click to reset"></div>
     <section id="right">
       <div id="ctl">
-        <div class="grp"><div class="seg" id="nuc"><button data-v="1H" class="on">¹H</button><button data-v="13C">¹³C</button><button data-v="DEPT">DEPT-135</button></div></div>
+        <div class="grp"><div class="seg" id="nuc"><button data-v="1H" class="on">¹H</button><button data-v="13C">¹³C</button><button data-v="DEPT">DEPT-135</button><button data-v="COSY">COSY</button><button data-v="HSQC">HSQC</button><button data-v="HMBC">HMBC</button></div></div>
         <div class="grp"><label for="mhz">Field</label><select id="mhz"><option value="60">60 MHz</option><option value="90">90 MHz</option><option value="300">300 MHz</option><option value="400" selected>400 MHz</option><option value="500">500 MHz</option><option value="600">600 MHz</option><option value="800">800 MHz</option></select></div>
         <div class="grp"><label for="lw">Line width</label><input id="lw" type="range" min="0.3" max="6" step="0.1" value="1"><span id="lwv" class="n" style="font-family:var(--mono);min-width:44px">1.0 Hz</span></div>
         <div class="grp"><label for="solv">Solvent</label><select id="solv"><option>CDCl3</option><option>DMSO-d6</option><option>CD3OD</option><option>D2O</option><option>acetone-d6</option></select></div>
+        <span id="d2wrap" class="grp" hidden><label class="chk"><input type="checkbox" id="o-minor" checked> Long-range (⁴J)</label><label class="chk"><input type="checkbox" id="o-edit" checked> Edited (CH₂ opposite)</label><label class="chk"><input type="checkbox" id="o-one"> ¹J leakage (HMBC)</label></span>
         <label class="chk" id="exwrap"><input type="checkbox" id="ex" checked> O–H, N–H</label>
         <label class="chk"><input type="checkbox" id="nums"> Atom numbers</label>
         <span id="intwrap" class="grp"><label class="chk"><input type="checkbox" id="icurve" checked> Integral curve</label><label class="chk"><input type="checkbox" id="ibrace" checked> Brace</label></span>
@@ -128,8 +129,9 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--accent-soft)}tr.row.sel t
   </div>
 </div>
 <div id="toast" hidden></div>
-<script src="nmr.js?v=0.5.2"></script>
-<script src="app.js?v=0.5.2"></script>
-<script src="../shared/nav.js?v=0.5.2"></script>
+<script src="nmr.js?v=0.6.0"></script>
+<script src="app.js?v=0.6.0"></script>
+<script src="app2d.js?v=0.6.0"></script>
+<script src="../shared/nav.js?v=0.6.0"></script>
 </body>
 </html>
