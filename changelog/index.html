@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.0" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.6.1" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.0"></script>
-<script src="../shared/brand.js?v=0.6.0"></script>
-<script src="../shared/versions.js?v=0.6.0"></script>
+<script src="../shared/theme.js?v=0.6.1"></script>
+<script src="../shared/brand.js?v=0.6.1"></script>
+<script src="../shared/versions.js?v=0.6.1"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,6 +88,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
+    ["0.6.1", "2026-11-29", ["NMR Sim: 2D peaks are drawn at their real size (multiplet width plus line width in ¹H, about 0.35–0.5 ppm in ¹³C) instead of fixed-size discs, so they stay sharp when zooming. The ¹H projection shows the full multiplet structure.",
+      "CCX Draw (all tools): a Hide panel / Show panel button hides the side panel (Selection, Arrange, Structure, Templates) and gives the drawing area the space. The choice is remembered. Clear all is now red."]],
     ["0.6.0", "2026-11-29", ["NMR Sim: predicts 2D spectra. COSY (diagonal and H–H cross peaks from the coupling network), HSQC (one-bond H–C, CH₂ drawn in opposite colour) and HMBC (²J and ³J H–C, optional one-bond leakage). Peak table, CSV and PNG export, zoom and hover details.",
       "NMR Read: reads 2D Bruker data (ser). Processes COSY, HSQC and other 2D experiments (QF, States, States-TPPI, echo-antiecho, TPPI), shows contours with projections, peak picking and a 2D peak table.",
       "NMR Read: acqus is no longer required. When it is loaded the values are filled in automatically; otherwise TD, byte order, sweep width and observe frequency can be entered by hand.",

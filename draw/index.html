@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="draw">CCX Draw</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.0" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.6.1" type="image/svg+xml">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.6.0"></script>
-<script src="../shared/brand.js?v=0.6.0"></script>
-<script src="../shared/versions.js?v=0.6.0"></script>
+<script src="../shared/theme.js?v=0.6.1"></script>
+<script src="../shared/brand.js?v=0.6.1"></script>
+<script src="../shared/versions.js?v=0.6.1"></script>
 <script src="../shared/vendor/three.min.js"></script>
-<script src="../dock/chem.js?v=0.6.0"></script>
+<script src="../dock/chem.js?v=0.6.1"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -48,6 +48,9 @@ button{cursor:pointer}
 .btn{height:30px;padding:0 11px;border:1px solid var(--line);background:var(--paper);border-radius:6px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn:hover{border-color:var(--muted)}.btn:disabled{opacity:.4;cursor:default}.btn:disabled:hover{border-color:var(--line)}
 .btn.sq{width:30px;padding:0;justify-content:center;font-size:16px}
+.btn.danger{border-color:var(--danger);color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,var(--paper))}.btn.danger:hover{background:var(--danger);border-color:var(--danger);color:var(--paper)}
+#app.noside #side{display:none}
+@media (min-width:881px){#app.noside{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"top top" "rail stage" "stat stat"}}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}
 .zoomv{min-width:56px;justify-content:center;font-family:var(--mono);font-size:12px}
 .chk{display:inline-flex;align-items:center;gap:5px;color:var(--muted);cursor:pointer;user-select:none}
@@ -134,7 +137,7 @@ details dt{font-family:var(--mono);color:var(--fg)}details dd{margin:0}
 <div id="app">
   <header id="top">
     <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><path d="M12 3v6M4.2 16.5L9.4 13.5M19.8 16.5L14.6 13.5" stroke-width="1.4"/></svg><span data-brand="draw">Molvex Draw</span></div>
-    <div class="grp"><button id="b-undo" class="btn" title="Undo (Ctrl+Z)">Undo</button><button id="b-redo" class="btn" title="Redo (Ctrl+Shift+Z)">Redo</button><button id="b-clear" class="btn" title="Erase everything on the page (can be undone)">Clear all</button></div>
+    <div class="grp"><button id="b-undo" class="btn" title="Undo (Ctrl+Z)">Undo</button><button id="b-redo" class="btn" title="Redo (Ctrl+Shift+Z)">Redo</button><button id="b-clear" class="btn danger" title="Erase everything on the page (can be undone)">Clear all</button></div>
     <button id="b-clean" class="btn" title="Reset every bond to the standard length and every angle to its ideal value (rings become regular polygons). Fixes the selected structures, or everything when nothing is selected.">Fix geometry</button>
     <div class="grp"><button id="b-zout" class="btn sq" aria-label="Zoom out">&minus;</button><button id="b-zoom" class="btn zoomv" title="Reset to 100%">100%</button><button id="b-zin" class="btn sq" aria-label="Zoom in">+</button><button id="b-fit" class="btn" title="Fit drawing (0)">Fit</button></div>
     <div class="grp"><label class="chk"><input type="checkbox" id="o-grid">Grid</label><label class="chk" title="Snap new atoms, rings, text, arrows and moved objects to the grid (G)"><input type="checkbox" id="o-snap">Snap</label><label class="chk"><input type="checkbox" id="o-col">Colour atoms</label></div>
@@ -146,6 +149,7 @@ details dt{font-family:var(--mono);color:var(--fg)}details dd{margin:0}
     <button id="b-imp" class="btn">Import</button>
     <button id="b-word" class="btn" title="Copy the drawing as an image and paste it into Word">Copy to Word</button>
     <button id="b-exp" class="btn pri">Export</button>
+    <button id="b-side" class="btn" title="Hide or show the side panel (Selection, Arrange, Structure, Templates)">Hide panel</button>
     <button id="b-theme" class="btn" title="Switch light / dark">Theme</button>
   </header>
   <nav id="rail" aria-label="Drawing tools"></nav>
@@ -1721,6 +1725,7 @@ $('#o-grid').onchange=e=>{opt.grid=e.target.checked;try{localStorage.setItem('bo
 $('#s-ex').onchange=e=>{loadExample(e.target.value);e.target.value=''};
 $('#b-smi').onclick=openSmiles;$('#b-3d').onclick=open3D;if(EMBEDDED)$('#b-3d').hidden=true;$('#b-imp').onclick=openImport;$('#b-exp').onclick=()=>openExport();
 window.addEventListener('cp-theme',()=>schedule());
+{const ap=$('#app'),bt=$('#b-side'),set=h=>{ap.classList.toggle('noside',h);bt.textContent=h?'Show panel':'Hide panel';try{localStorage.setItem('bondline.noside',h?'1':'')}catch(e){}schedule();setTimeout(()=>{fitView&&0;window.dispatchEvent(new Event('resize'))},30)};bt.onclick=()=>set(!ap.classList.contains('noside'));try{if(localStorage.getItem('bondline.noside')){ap.classList.add('noside');bt.textContent='Show panel'}}catch(e){}}
 $('#b-theme').onclick=()=>{const r=document.documentElement,cur=r.dataset.theme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'),nx=cur==='dark'?'light':'dark';r.dataset.theme=nx;try{localStorage.setItem('cp-theme',nx)}catch(e){}schedule()};
 $('#a-rl').onclick=()=>rotSel(-15);$('#a-rr').onclick=()=>rotSel(15);$('#a-fh').onclick=()=>flipSel(true);$('#a-fv').onclick=()=>flipSel(false);
 $('#a-dup').onclick=()=>{copySel();pasteClip()};$('#a-del').onclick=()=>{del([...sel]);sel=new Set();commit()};
@@ -2249,6 +2254,6 @@ $('#al-line').onclick=lineUp;
   window.addEventListener('resize',schedule);
 })();
 </script>
-<script src="../shared/nav.js?v=0.6.0"></script>
+<script src="../shared/nav.js?v=0.6.1"></script>
 </body>
 </html>

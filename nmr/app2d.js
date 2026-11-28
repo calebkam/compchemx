@@ -31,21 +31,25 @@ const py = (v, g) => g.y1 - (v - Q.view.y[0]) / (Q.view.y[1] - Q.view.y[0]) * (g
 const vx = (x, g) => Q.view.x[0] + (g.x1 - x) / (g.x1 - g.x0) * (Q.view.x[1] - Q.view.x[0]);
 const vy = (y, g) => Q.view.y[0] + (g.y1 - y) / (g.y1 - g.y0) * (Q.view.y[1] - Q.view.y[0]);
 
+/* half-extent in ppm of a signal's multiplet along 1H, plus the line width */
+function hHalf(id) { const sg = hSigs().find(q => q.id === id), lw = Math.max(S.lw, 0.8) / S.mhz; if (!sg || !sg.lines || !sg.lines.length) return lw; return Math.max(lw, (sg.lines[sg.lines.length - 1].d - sg.lines[0].d) / 2 / S.mhz + lw); }
+function extent(p) { /* [F2, F1] half-widths in ppm */
+  const hx = hHalf(p.a);
+  if (Q.d2 === 'COSY') return [hx, p.kind === 'diag' ? hx : hHalf(p.b)];
+  return [hx, Q.d2 === 'HSQC' ? 0.35 : 0.5];
+}
 function colorOf(p) {
   if (Q.d2 === 'HSQC') return Q.o.edit && p.type === 'CH2' ? '#5B8DEF' : css('--accent');
   if (Q.d2 === 'COSY') return p.kind === 'diag' ? css('--muted') : css('--accent');
   return p.kind === 'oneBond' ? css('--muted') : css('--accent');
 }
-function proj(g, vals, horizontal, color) {
-  /* sum of narrow Gaussians (1 per signal, area ~ number of nuclei) */
-  const N = 400, v = horizontal ? Q.view.x : Q.view.y, sg = (v[1] - v[0]) / 400 * 1.5 + (horizontal ? 0.012 : (yIsC() ? 0.25 : 0.012)), y = new Float32Array(N); let mx = 0;
-  for (let k = 0; k < N; k++) { const p = v[0] + (v[1] - v[0]) * k / (N - 1); let s = 0; for (const [d, a] of vals) { const z = (p - d) / sg; if (Math.abs(z) < 6) s += a * Math.exp(-z * z / 2); } y[k] = s; mx = Math.max(mx, s); }
+function proj(g, color) {
+  /* 1H projection: every multiplet line as a narrow Gaussian, weighted by the signal's proton count */
+  const N = Math.max(400, Math.round(g.x1 - g.x0) * 2), v = Q.view.x, sg = Math.max(Math.max(S.lw, 0.8) / S.mhz / 2.355 * 1.5, (v[1] - v[0]) / N), y = new Float32Array(N); let mx = 0;
+  const lines = []; for (const sig of hSigs()) for (const l of sig.lines || [{ d: 0, w: 1 }]) lines.push([sig.shift + l.d / S.mhz, sig.n * l.w]);
+  for (let k = 0; k < N; k++) { const p = v[0] + (v[1] - v[0]) * k / (N - 1); let t = 0; for (const [d, a] of lines) { const z = (p - d) / sg; if (Math.abs(z) < 6) t += a * Math.exp(-z * z / 2); } y[k] = t; mx = Math.max(mx, t); }
   if (!mx) return; ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath();
-  for (let k = 0; k < N; k++) {
-    const p = v[0] + (v[1] - v[0]) * k / (N - 1), f = y[k] / mx;
-    if (horizontal) { const X = px(p, g), Y = g.y0 - 6 - f * (PROJ - 8); k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
-    else { const Y = py(p, g), X = g.x0 - 6 - f * 0; k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
-  }
+  for (let k = 0; k < N; k++) { const p = v[0] + (v[1] - v[0]) * k / (N - 1), X = px(p, g), Y = g.y0 - 6 - y[k] / mx * (PROJ - 8); k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); }
   ctx.stroke();
 }
 function draw() {
@@ -66,11 +70,13 @@ function draw() {
   /* peaks */
   const P = peaks();
   P.forEach((p, i) => {
-    const X = px(p.x, g), Y = py(p.y, g), r = 4 + 5 * p.w, c = colorOf(p), hov = Q.hover === p, sel = Q.sel === i;
-    const gr = ctx.createRadialGradient(X, Y, 0, X, Y, r * 1.6); gr.addColorStop(0, c); gr.addColorStop(1, 'transparent');
-    ctx.globalAlpha = (0.35 + 0.55 * p.w) * (p.kind === 'oneBond' ? 0.6 : 1); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(X, Y, r * 1.6, 0, 7); ctx.fill();
-    ctx.globalAlpha = 0.9; ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.stroke(); ctx.beginPath(); ctx.arc(X, Y, r * 0.5, 0, 7); ctx.stroke();
-    if (hov || sel) { ctx.globalAlpha = 1; ctx.strokeStyle = fg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, r + 3, 0, 7); ctx.stroke(); ctx.setLineDash([2, 3]); ctx.strokeStyle = fg; ctx.globalAlpha = 0.4; ctx.beginPath(); ctx.moveTo(X, g.y0); ctx.lineTo(X, g.y1); ctx.moveTo(g.x0, Y); ctx.lineTo(g.x1, Y); ctx.stroke(); ctx.setLineDash([]); }
+    const X = px(p.x, g), Y = py(p.y, g), e = extent(p), rx = Math.max(2.5, e[0] / (Q.view.x[1] - Q.view.x[0]) * (g.x1 - g.x0)), ry = Math.max(2.5, e[1] / (Q.view.y[1] - Q.view.y[0]) * (g.y1 - g.y0)), c = colorOf(p), hov = Q.hover === p, sel = Q.sel === i;
+    ctx.save(); ctx.translate(X, Y); ctx.scale(rx, ry);
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1.4); gr.addColorStop(0, c); gr.addColorStop(1, 'transparent');
+    ctx.globalAlpha = (0.3 + 0.55 * p.w) * (p.kind === 'oneBond' ? 0.6 : 1); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(0, 0, 1.4, 0, 7); ctx.fill();
+    ctx.globalAlpha = 0.9; ctx.strokeStyle = c; ctx.lineWidth = 1 / Math.min(rx, ry); for (const f of [1, 0.55]) { ctx.beginPath(); ctx.arc(0, 0, f, 0, 7); ctx.stroke(); }
+    ctx.restore();
+    if (hov || sel) { const r = Math.max(rx, ry) + 3; ctx.globalAlpha = 1; ctx.strokeStyle = fg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(X, Y, rx + 3, ry + 3, 0, 0, 7); ctx.stroke(); ctx.setLineDash([2, 3]); ctx.globalAlpha = 0.4; ctx.beginPath(); ctx.moveTo(X, g.y0); ctx.lineTo(X, g.y1); ctx.moveTo(g.x0, Y); ctx.lineTo(g.x1, Y); ctx.stroke(); ctx.setLineDash([]); }
   });
   ctx.restore();
   /* frame, ticks, labels */
@@ -83,7 +89,7 @@ function draw() {
   ctx.textAlign = 'center'; ctx.fillStyle = fg; ctx.fillText('δ ¹H (ppm)', (g.x0 + g.x1) / 2, g.y1 + 32);
   ctx.save(); ctx.translate(14, (g.y0 + g.y1) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(yIsC() ? 'δ ¹³C (ppm)' : 'δ ¹H (ppm)', 0, 0); ctx.restore();
   /* top projection (1H) and side projection */
-  const hv = hSigs().map(s => [s.shift, s.n]); proj(g, hv, true, muted);
+  proj(g, muted);
   if (yIsC()) { /* carbon projection drawn on the left margin as a thin trace */
     const cv2 = S.res.c.signals.map(s => [s.shift, s.n]); ctx.save(); ctx.strokeStyle = muted; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.9;
     for (const [d] of cv2) { const Y = py(d, g); if (Y < g.y0 || Y > g.y1) continue; ctx.beginPath(); ctx.moveTo(g.x0 - 5, Y); ctx.lineTo(g.x0, Y); ctx.stroke(); } ctx.restore();
