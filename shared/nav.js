@@ -28,6 +28,11 @@
   }
   /* The theme button reads "Light mode" while dark and "Dark mode" while light (as on the home page). A button that has no handler of its own gets one here. */
   var tb = document.getElementById('b-theme') || document.getElementById('cp-theme-btn');
+  if (tb && window.CP_VERSIONS && CP_VERSIONS.site && !document.getElementById('cp-ver')) { /* platform version, next to the theme button */
+    var vs = document.createElement('span'); vs.id = 'cp-ver'; vs.textContent = window.cpVer ? window.cpVer(CP_VERSIONS.site) : CP_VERSIONS.site; vs.title = 'CompChemX version';
+    vs.style.cssText = 'flex:none;margin-right:8px;font:500 12px/1 var(--font-mono,ui-monospace,monospace);color:var(--muted,var(--fg-dim,#888));letter-spacing:.02em;white-space:nowrap';
+    tb.parentNode.insertBefore(vs, tb);
+  }
   if (tb) {
     if (!tb.onclick) tb.addEventListener('click', function () { window.CPTheme.toggle(); });
     var sync = function () { var dark = document.documentElement.dataset.theme !== 'light'; tb.textContent = dark ? 'Light mode' : 'Dark mode'; tb.title = dark ? 'Switch to light mode' : 'Switch to dark mode'; };

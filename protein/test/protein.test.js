@@ -53,4 +53,25 @@ const text = fs.readFileSync(path.join(__dirname, '../../dock/data/1iep.pdb'), '
   let mx = 0; for (const i of g.idx) mx = Math.max(mx, i); ok(mx < g.pos.length / 3, 'cartoon indices in range');
   const gm = PDB.geometry(M).center; let far = 0; for (let i = 0; i < g.pos.length; i += 3) if (Math.hypot(g.pos[i] - gm[0], g.pos[i + 1] - gm[1], g.pos[i + 2] - gm[2]) > 60) far++; ok(far === 0, 'cartoon stays near the protein');
 }
+{ /* disulfide bonds are reported as objects and loading such a file must not throw */
+  const L = text.split(/\r?\n/), sg = L.map((l, i) => l.startsWith('ATOM') && l.slice(12, 16).trim() === 'SG' && l.slice(17, 20) === 'CYS' ? i : -1).filter(i => i >= 0);
+  const a = L[sg[0]], b = L[sg[1]]; L[sg[1]] = b.slice(0, 30) + (parseFloat(a.slice(30, 38)) + 2.05).toFixed(3).padStart(8) + a.slice(38, 54) + b.slice(54);
+  const M = PDB.parse(L.join('\n')), g = PDB.geometry(M);
+  ok(g.disulfides.length >= 1 && typeof g.disulfides[0].a === 'string' && typeof g.disulfides[0].b === 'string', 'disulfide bond detected (' + g.disulfides.length + ')');
+}
+{ /* compare a model with a known structure */
+  const Cm = require('../compare.js'), H = require('../homology.js'), tmpl = PDB.parse(text); PDB.dssp(tmpl); const ch = tmpl.chains[0], r0 = H.build(H.testTarget(PDB.seq(ch)), ch, {});
+  const cmp = Cm.compare(r0.model, PDB.parse(text));
+  ok(cmp.aligned > 240 && cmp.rmsdCore < 0.5 && cmp.gdt > 95 && cmp.tm > 0.9, 'model vs its own template: backbone agrees (core RMSD ' + cmp.rmsdCore.toFixed(2) + ', GDT ' + cmp.gdt.toFixed(1) + ', TM ' + cmp.tm.toFixed(2) + ')');
+  ok(cmp.ssAgree > 0.95 && cmp.scRmsd !== null, 'secondary structure and side chains compared');
+  /* a rigidly moved, noisy copy: superposition removes the movement, RMSD reflects the noise */
+  const B = PDB.parse(text), a = 1.1, c = Math.cos(a), sn = Math.sin(a); let k = 0;
+  for (const q of B.chains[0].residues) for (const at of q.atoms) { const x = at.x, y = at.y; at.x = c * x - sn * y + 20; at.y = sn * x + c * y - 8; at.z += 5; }
+  const exact = Cm.compare(PDB.parse(text), B); ok(exact.rmsdAll < 1e-6 && Math.abs(exact.tm - 1) < 1e-9 && exact.gdt > 99.99, 'rigid movement is removed by the superposition');
+  for (const q of B.chains[0].residues) { k++; const sh = (k % 2 ? 1 : -1) * 1.5; q.at.CA.x += sh; }
+  const noisy = Cm.compare(PDB.parse(text), B); ok(noisy.rmsdAll > 1.0 && noisy.rmsdAll < 1.6 && noisy.gdt < 100 && noisy.gdt > 60, 'known displacement is measured (RMSD ' + noisy.rmsdAll.toFixed(2) + ')');
+  ok(cmp.grade.overall === 'excellent' && exact.grade.overall === 'excellent' && noisy.grade.level > 0, 'match is ranked (' + cmp.grade.label + ' / noisy: ' + noisy.grade.label + ')');
+  ok(Cm.grade({ gdt: 95, tm: 0.95, rmsdAll: 1 }).overall === 'excellent' && Cm.grade({ gdt: 75, tm: 0.8, rmsdAll: 2 }).overall === 'good' && Cm.grade({ gdt: 55, tm: 0.6, rmsdAll: 4 }).overall === 'fair' && Cm.grade({ gdt: 30, tm: 0.3, rmsdAll: 9 }).label.startsWith('No match'), 'grade thresholds');
+  let threw = false; try { Cm.compare(r0.model, { chains: [] }); } catch (e) { threw = true; } ok(threw, 'empty reference is rejected');
+}
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

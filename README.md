@@ -1,6 +1,6 @@
 # CompChemX
 
-CompChemX is the platform. CCX Draw is the 2D drawing tool, CCX Dock is the docking tool and CCX NMR Sim predicts NMR spectra and CCX NMR Read reads and processes NMR FIDs. CCX Protein Builder views protein structure and builds homology models.
+CompChemX is the platform. CCX Draw is the 2D drawing tool, CCX Dock is the docking tool and CCX NMR Sim predicts NMR spectra and CCX NMR Read reads and processes NMR FIDs. CCX Protein views protein structure and builds homology models.
 
 Browser-based chemistry tools. Static files only: no build step, no server code, nothing leaves the browser. Dark by default with an orange accent; every page has a light/dark switch that is remembered (`localStorage`, key `cp-theme`).
 
@@ -11,7 +11,7 @@ Browser-based chemistry tools. Static files only: no build step, no server code,
 | CCX Dock | `dock/` | Draw → 3D → minimise → define pocket → dock; kcal/mol or kJ/mol, pose images, drug-likeness |
 | CCX NMR Sim | `nmr/` | Draw → predicted 1H, 13C, DEPT-135, COSY, HSQC and HMBC spectra: shifts, multiplets, integrals, correlation tables, peak report, CSV and PNG export |
 | CCX NMR Read | `nmrread/` | Bruker or JCAMP-DX FID, or Bruker 2D ser (acqus optional) → processed 1D spectrum or 2D contour map (FT, phasing, baseline, referencing), peaks, integrals, ACS-style report, expansions, solvent suppression, PDF, SVG and PNG export |
-| CCX Protein Builder | `protein/` | PDB file or ID → primary, secondary (DSSP-style) and tertiary structure, a molecular surface coloured by hydrophobicity or electrostatics, and template-based homology models (PDB download) |
+| CCX Protein | `protein/` | PDB file or ID → primary, secondary (DSSP-style) and tertiary structure, a molecular surface coloured by hydrophobicity or electrostatics, and template-based homology models (PDB download) |
 | CCX Shape | `shape/` | Draw → Lewis structure with resonance, VSEPR geometry and shape, polarity, and a 3D electron-domain viewer (beta) |
 | Changelog, Reference and Citation | `changelog/` | What changed (add an entry with every release), the references, and how to cite our work |
 | Shared | `shared/` | `theme.js`, `nav.js`, `versions.js` and one copy of three.js r128 |
@@ -47,7 +47,7 @@ The platform has one version number, in `shared/versions.js`. Add a matching ent
 
 **CCX Shape** loads `../draw/index.html` the same way and reads `molfile()`. `shape.js` is a plain, node-testable module (`node shape/test/shape.test.js`): molfile → graph with implicit hydrogens, Lewis lone pairs and formal charges, resonance by electron pushing, VSEPR tables, and a domain-repulsion 3D builder (ring systems use `dock/chem.js`). `viewer.js` is the three.js view and `app.js` the page. VSEPR is a model for main-group molecules: the angles are textbook-level, not computed, and transition-metal complexes are out of scope.
 
-**CCX Protein Builder** is a standalone page (no Draw). `pdb.js` parses and writes PDB and assigns secondary structure with the Kabsch and Sander hydrogen-bond rules; `align.js` is a BLOSUM62 Gotoh aligner; `homology.js` builds a model from a template chain; `surface.js` makes a Gaussian molecular surface (surface nets) with hydrophobicity and screened-Coulomb colouring; `cartoon.js` builds the ribbon mesh; `viewer.js` is the three.js view. All are plain modules that run in node: `node protein/test/protein.test.js`. The test structures in `protein/test/fixtures` come from the Biopython test suite.
+**CCX Protein** is a standalone page (no Draw). `pdb.js` parses and writes PDB and assigns secondary structure with the Kabsch and Sander hydrogen-bond rules; `align.js` is a BLOSUM62 Gotoh aligner; `homology.js` builds a model from a template chain; `surface.js` makes a Gaussian molecular surface (surface nets) with hydrophobicity and screened-Coulomb colouring; `cartoon.js` builds the ribbon mesh; `viewer.js` is the three.js view. All are plain modules that run in node: `node protein/test/protein.test.js`. The test structures in `protein/test/fixtures` come from the Biopython test suite.
 
 **CCX NMR Sim** loads `../draw/index.html` the same way as Dock and reads `molfile()`. `nmr.js` is a plain, node-testable module (`node nmr/test/nmr.test.js`): molfile → graph, ring and aromaticity perception, symmetry classes, 1H/13C increment tables, first-order multiplets and the Lorentzian synthesis. `app.js` is the page. It is an empirical predictor (about ±0.3 ppm for 1H, ±5 ppm for 13C on ordinary organics); it does not do second-order effects, diastereotopic splitting or conformers.
 

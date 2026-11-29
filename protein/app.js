@@ -1,4 +1,4 @@
-/* CCX Protein Builder page logic. */
+/* CCX Protein page logic. */
 (function () {
 'use strict';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -13,24 +13,38 @@ const CLASSES = [['Hydrophobic', 'AVILMFWC', '#d9742b'], ['Polar', 'STNQGPY', '#
 function setStructure(key, model, name, extra) {
   if (!model.chains.length) { toast('No protein chains found in that file.'); return false; }
   PDB.dssp(model); const geom = PDB.geometry(model); geom.ss = [];
-  for (const [a, b] of geom.disulfides.map(d => d)) { /* strings only; resolve to residues */ }
   const all = []; model.chains.forEach(c => c.residues.forEach(r => all.push(r)));
   geom.ss = []; for (const x of all) if (x.name === 'CYS' && x.at.SG) for (const y of all) if (y !== x && y.name === 'CYS' && y.at.SG && all.indexOf(y) > all.indexOf(x) && PDB.dist(x.at.SG, y.at.SG) < 2.4) geom.ss.push([x, y]);
   S.slots[key] = Object.assign({ model, name, geom, surf: null }, extra || {}); show(key); return true;
 }
+/* chains shown in the viewer (and used for the surface), as in Dock */
+function view(s) { const all = s.model.chains; if (!s.vis) s.vis = new Set(all.map(c => c.id)); if (s.vis.size === all.length) return s.model; const m = Object.assign({}, s.model); m.chains = all.filter(c => s.vis.has(c.id)); m.hets = (s.model.hets || []).filter(h => !all.some(c => c.id === h.chain) || s.vis.has(h.chain)); return m; }
+const visSS = s => (s.geom.ss || []).filter(([a, b]) => s.vis.has(a.chain) && s.vis.has(b.chain));
+function fillVis() {
+  const s = cur(), all = s.model.chains, g = $('#chgrp'); g.hidden = all.length < 2; if (all.length < 2) return; view(s);
+  const CH = ['#D97757', '#5A9EE6', '#6BCC8A', '#EDC24D', '#B280DB', '#59C7CC', '#EB80A6', '#9E9E9E'];
+  $('#chboxes').innerHTML = all.map((c, i) => '<label title="Show chain ' + esc(c.id) + '"><input type="checkbox" data-c="' + esc(c.id) + '"' + (s.vis.has(c.id) ? ' checked' : '') + '><i style="background:' + CH[i % CH.length] + '"></i>' + esc(c.id) + '</label>').join('');
+  $('#chboxes').querySelectorAll('input').forEach(x => x.onchange = () => { if (x.checked) s.vis.add(x.dataset.c); else s.vis.delete(x.dataset.c); if (!s.vis.size) { s.vis.add(x.dataset.c); x.checked = true; toast('At least one chain stays shown.'); return; } applyVis(); });
+}
+function applyVis() {
+  const s = cur(); V.st.model = view(s); V.st.ss = visSS(s); V.st.sel = null; s.surf = null; V.setSurface(null); V.rebuild(); if ($('#s-on').checked) computeSurface(); else if (S.tab === 'surf') $('#s-stat').textContent = '';
+  const n = s.vis.size, t = s.model.chains.length; $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>' + (n < t ? ' · ' + n + ' of ' + t + ' chains shown' : '');
+}
 function show(key) {
-  S.key = key; const s = cur(); S.chain = 0; $('#vmsg').hidden = true; $('#seqbox').hidden = false;
-  const bf = s.isModel; const opt = $('#col').querySelector('option[value="bfac"]'); opt.value = bf ? 'conf' : 'bfac'; opt.textContent = bf ? 'Model confidence' : 'B-factor'; if ($('#col').value === 'bfac' || $('#col').value === 'conf') $('#col').value = opt.value; V.st.color = $('#col').value;
-  V.load(s.model, s.geom); V.st.surfOn = false; $('#s-on').checked = false; if (s.surf) { V.st.surf = s.surf; }
-  fillChains(); renderSeq(); renderStructure(); fillTemplate(); $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>';
+  S.key = key; const s = cur(); S.chain = 0; $('#vmsg').hidden = true; $('#b-ex2').hidden = true; $('#seqbox').hidden = false;
+  const bf = !!s.isModel, co = $('#col'); ['bfac', 'model', 'conf', 'dev'].forEach(v => { const o = co.querySelector('option[value="' + v + '"]'); o.hidden = v === 'bfac' ? bf : v === 'dev' ? !(bf && s.cmp) : !bf; });
+  if (bf && S.lastKey !== 'model') co.value = 'model'; else if (!bf && ['model', 'conf', 'dev'].includes(co.value)) co.value = 'ss'; else if (co.value === 'dev' && !(bf && s.cmp)) co.value = 'model'; else if (bf && co.value === 'bfac') co.value = 'model';
+  S.lastKey = key; V.st.color = co.value; colKey(); applyOverlay();
+  V.st.chainIds = s.model.chains.map(c => c.id); V.load(view(s), s.geom); V.st.ss = visSS(s); if (s.vis.size !== s.model.chains.length) V.rebuild(); V.st.surfOn = false; $('#s-on').checked = false; if (s.surf) { V.st.surf = s.surf; }
+  fillChains(); fillVis(); renderSeq(); renderStructure(); fillTemplate(); $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>';
   if (S.tab === 'surf') surfLegend();
 }
 async function loadText(text, name) { try { const m = PDB.parse(text); m.title = m.title || name; setStructure('template', m, name); } catch (e) { toast('Could not read that file: ' + e.message); } }
 async function fetchId(id) {
-  id = (id || '').trim().toUpperCase(); if (!/^[0-9][A-Z0-9]{3}$/.test(id)) { toast('A PDB ID is four characters, for example 1IEP.'); return; }
-  toast('Fetching ' + id + '…');
-  try { const r = await fetch('https://files.rcsb.org/download/' + id + '.pdb'); if (!r.ok) throw new Error('HTTP ' + r.status); loadText(await r.text(), id); }
-  catch (e) { toast('Could not fetch ' + id + ' (' + e.message + '). Check the ID and your connection, or open a downloaded file.'); }
+  id = String(id || '').trim(); if (!id) { toast('Type a 4-character PDB ID first, for example 1IEP.'); return; }
+  const btns = ['#b-fetch', '#e-fetch'].map($); btns.forEach(b => { b.disabled = true; b.dataset.t = b.textContent; b.textContent = 'Fetching...'; });
+  try { loadText(await CCXFetch.pdb(id), id.toUpperCase()); } catch (e) { toast(e.message, 7000); }
+  btns.forEach(b => { b.disabled = false; b.textContent = b.dataset.t; });
 }
 async function example() { try { const r = await fetch('../dock/data/1iep.pdb'); if (!r.ok) throw new Error('HTTP ' + r.status); loadText(await r.text(), '1IEP (Abl kinase)'); } catch (e) { toast('Could not load the example: ' + e.message); } }
 
@@ -97,8 +111,8 @@ function computeSurface() {
   const s = cur(); if (!s) { toast('Load a structure first.'); return; } $('#s-stat').innerHTML = '<span class="spin"></span> computing…';
   setTimeout(() => {
     try {
-      const t0 = performance.now(), at = Surface.atomsOf(s.model, { ligands: $('#s-lig').checked }), sf = Surface.build(at); if (!sf) throw new Error('no atoms');
-      sf.hydro = Surface.hydrophobicColors(sf, at).col; sf.elec = Surface.electrostaticColors(sf, Surface.chargeSites(s.model, +$('#s-ph').value)).col; sf.area = Surface.area(sf);
+      const t0 = performance.now(), vm = view(s), at = Surface.atomsOf(vm, { ligands: $('#s-lig').checked }), sf = Surface.build(at); if (!sf) throw new Error('no atoms');
+      sf.hydro = Surface.hydrophobicColors(sf, at).col; sf.elec = Surface.electrostaticColors(sf, Surface.chargeSites(vm, +$('#s-ph').value)).col; sf.area = Surface.area(sf);
       s.surf = sf; V.setSurface(sf); $('#s-stat').textContent = at.length + ' atoms · ' + (sf.area / 100).toFixed(0) + ' nm² · ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s';
     } catch (e) { $('#s-stat').textContent = ''; toast('Surface failed: ' + e.message); }
   }, 20);
@@ -120,17 +134,6 @@ function fillTemplate() {
 function tinfo() { const t = S.slots.template; if (!t) return; const c = t.model.chains[+$('#h-chain').value || 0]; $('#h-tinfo').textContent = t.name + ', chain ' + c.id + ': ' + c.residues.length + ' residues. The model is built from this chain\'s backbone.'; }
 $('#h-chain').onchange = tinfo;
 $('#h-demo').onclick = () => { const t = S.slots.template; if (!t) { toast('Load a template first.'); return; } const c = t.model.chains[+$('#h-chain').value || 0]; $('#h-seq').value = '>demo_target\n' + Homology.testTarget(PDB.seq(c)).replace(/(.{60})/g, '$1\n').trim(); };
-$('#h-find').onclick = async () => {
-  const seq = Homology.cleanSeq($('#h-seq').value); if (seq.length < 20) { toast('Enter a target sequence of at least 20 residues.'); return; }
-  $('#h-hits').innerHTML = '<span class="spin"></span> searching RCSB…';
-  try {
-    const q = { query: { type: 'terminal', service: 'sequence', parameters: { evalue_cutoff: 1, identity_cutoff: 0.25, sequence_type: 'protein', value: seq } }, request_options: { scoring_strategy: 'sequence', paginate: { start: 0, rows: 8 } }, return_type: 'polymer_entity' };
-    const r = await fetch('https://search.rcsb.org/rcsbsearch/v2/query', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) }); if (r.status === 204) { $('#h-hits').textContent = 'No templates found above 25% identity.'; return; } if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json(), hits = (j.result_set || []).map(x => ({ id: x.identifier.split('_')[0], score: x.score }));
-    $('#h-hits').innerHTML = hits.length ? hits.map(x => '<div class="hit"><span>' + esc(x.id) + '</span><button class="btn sm" data-id="' + esc(x.id) + '">Load as template</button></div>').join('') : 'No templates found.';
-  } catch (e) { $('#h-hits').textContent = 'Template search failed (' + e.message + '). Check your connection, or search at rcsb.org and enter the PDB ID above.'; }
-};
-$('#h-hits').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) { $('#pdbid').value = b.dataset.id; fetchId(b.dataset.id); } });
 $('#h-build').onclick = () => {
   const t = S.slots.template; if (!t) { toast('Load a template structure first.'); return; }
   try {
@@ -138,6 +141,41 @@ $('#h-build').onclick = () => {
     setStructure('model', r.model, 'Homology model', { isModel: true, result: r, templateName: t.name }); S.tab = 'hom'; renderHom(r);
   } catch (e) { toast(e.message); }
 };
+/* ---------- check against a known structure ---------- */
+function applyOverlay() { const s = cur(); if (!s || !s.cmp || S.key !== 'model' || !S.showRef) { V.setOverlay(null); return; } const c = s.cmp.c, runs = []; let run = [], prev = null;
+  for (const r of c.refChain.residues) { const p = [r.at.CA.x, r.at.CA.y, r.at.CA.z]; if (prev && Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]) > 4.6) { if (run.length > 1) runs.push(run); run = []; } run.push(c.refToModel(p)); prev = p; } if (run.length > 1) runs.push(run); V.setOverlay(runs); }
+async function compareFetch() {
+  const id = $('#c-id').value.trim(); if (!id) { toast('Type the PDB ID of the known structure first, for example 1IEP.'); return; }
+  const b = $('#c-fetch'); b.disabled = true; const t0 = b.textContent; b.textContent = 'Fetching...';
+  try { const m = PDB.parse(await CCXFetch.pdb(id)); PDB.dssp(m); runCompare(m, id.toUpperCase()); } catch (e) { toast(e.message, 8000); }
+  b.disabled = false; b.textContent = t0;
+}
+function runCompare(ref, name) {
+  const s = S.slots.model; if (!s) { toast('Build a model first.'); return; }
+  if (!ref.chains.length) { toast('No protein chains found in that reference.'); return; }
+  try { const c = Compare.compare(s.model, ref); s.cmp = { c, name }; S.showRef = true; const co = $('#col'); co.querySelector('option[value="dev"]').hidden = false; co.value = 'dev'; V.set('color', 'dev'); colKey(); renderCmp(); applyOverlay(); }
+  catch (e) { toast(e.message, 9000); }
+}
+function renderCmp() {
+  const s = S.slots.model, o = $('#c-out'); if (!s || !s.cmp) { o.innerHTML = ''; return; } const { c, name } = s.cmp, f1 = v => v.toFixed(1), pc = v => (100 * v).toFixed(0) + '%';
+  const gr = c.grade;
+  o.innerHTML = '<div class="grade g-' + gr.overall + '"><b>' + esc(gr.label) + '</b><span>' + esc(c.verdict) + '</span></div>' +
+    '<div class="rowb"><span class="pill g g-' + gr.gdt + '" title="Share of residues within 1, 2, 4 and 8 Å of the reference, averaged">GDT_TS ' + f1(c.gdt) + '</span><span class="pill g g-' + gr.tm + '" title="Above 0.5 means the same fold">TM-score ' + c.tm.toFixed(2) + '</span><span class="pill g g-' + gr.rmsd + '" title="Cα RMSD over all compared residues">RMSD ' + c.rmsdAll.toFixed(2) + ' Å</span></div>' +
+    '<div class="gscale"><span><i style="background:var(--g-ex)"></i>Excellent: GDT 90+, TM 0.9+, RMSD up to 1.5 Å</span><span><i style="background:var(--g-good)"></i>Good: 70+, 0.7+, up to 3 Å</span><span><i style="background:var(--g-fair)"></i>Fair: 50+, 0.5+, up to 5 Å</span><span><i style="background:var(--g-poor)"></i>Poor: below</span></div>' +
+    '<div class="kv"><span>Reference</span><span>' + esc(name) + ', chain ' + esc(c.chain) + '</span><span>Residues compared</span><span>' + c.aligned + ' of ' + c.refResidues + ' (' + pc(c.coverage) + ')</span><span>Cα RMSD, within 4 Å (' + c.coreN + ' residues)</span><span>' + c.rmsdCore.toFixed(2) + ' Å</span>' +
+    '<span>Cα within 1 / 2 / 4 / 8 Å</span><span>' + c.within.map(pc).join(' / ') + '</span><span>Mean Cα deviation</span><span>' + c.meanDev.toFixed(2) + ' Å</span>' + (c.loopDev !== null ? '<span>Modelled loops, mean</span><span>' + c.loopDev.toFixed(2) + ' Å</span>' : '') +
+    (c.scRmsd !== null ? '<span>Side chains, identical residues</span><span>' + c.scRmsd.toFixed(2) + ' Å (' + c.scResidues + ' residues)</span>' : '') + (c.ssAgree !== null ? '<span>Secondary structure agreement</span><span>' + pc(c.ssAgree) + '</span>' : '') + '</div>' +
+    '<canvas class="devplot" id="c-plot" aria-label="Deviation of each residue from the reference"></canvas><p class="note">Each bar is one model residue (N to C). Height is the Cα distance from the reference after superposition (capped at 10 Å); magenta bars are modelled loops.</p>' +
+    '<div class="rowb"><label class="chk"><input type="checkbox" id="c-ov" ' + (S.showRef ? 'checked' : '') + '> Show reference trace in the viewer</label></div>';
+  $('#c-ov').onchange = e => { S.showRef = e.target.checked; applyOverlay(); };
+  const cv = $('#c-plot'), w = cv.clientWidth || 320, h = 64, dpr = window.devicePixelRatio || 1; cv.width = w * dpr; cv.height = h * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const res = s.model.chains[0].residues, n = res.length, bw = w / n, rgb = a => 'rgb(' + a.map(x => Math.round(x * 255)).join(',') + ')';
+  res.forEach((r, i) => { if (r.dev === undefined) return; const hh = Math.min(10, r.dev) / 10 * (h - 4); g.fillStyle = r.loop ? 'rgb(230,77,191)' : rgb(V.devCol(r.dev)); g.fillRect(i * bw, h - 2 - hh, Math.max(1, bw - 0.3), Math.max(1, hh)); });
+}
+$('#c-fetch').onclick = compareFetch; $('#c-id').onkeydown = e => { if (e.key === 'Enter') compareFetch(); };
+$('#c-open').onclick = () => $('#c-file').click();
+$('#c-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const rd = new FileReader(); rd.onload = () => { try { const m = PDB.parse(String(rd.result)); PDB.dssp(m); runCompare(m, f.name); } catch (err) { toast('Could not read that file: ' + err.message); } }; rd.readAsText(f); };
+$('#c-tmpl').onclick = () => { const t = S.slots.template; if (!t) { toast('No template is loaded.'); return; } runCompare(t.model, t.name); };
 function renderHom(r) {
   const st = r.stats, al = r.alignment; let mid = ''; for (let i = 0; i < al.a.length; i++) { const a = al.a[i], b = al.b[i]; mid += a === '-' || b === '-' ? ' ' : a === b ? '|' : Align.score(a, b) > 0 ? ':' : '.'; }
   let txt = ''; for (let i = 0; i < al.a.length; i += 60) txt += 'target   ' + al.a.slice(i, i + 60) + '\n         ' + mid.slice(i, i + 60) + '\ntemplate ' + al.b.slice(i, i + 60) + '\n\n';
@@ -147,21 +185,34 @@ function renderHom(r) {
     '<p class="note">' + esc(st.quality) + '.</p>' + r.notes.map(n => '<p class="note w">' + esc(n) + '</p>').join('') +
     '<div class="rowb"><button class="btn sm" id="h-dl">Download model (PDB)</button><button class="btn sm" id="h-tm">Show template</button><button class="btn sm" id="h-md">Show model</button></div>' +
     '<div class="aln">' + esc(txt.trimEnd()) + '</div>' +
-    '<p class="note">Colour by "Model confidence" to see the per-residue estimate (blue is higher). Confidence reflects identity to the template and distance from gaps; it is a heuristic, not a measured accuracy. The B-factor column of the downloaded file holds it. Run the model through a side-chain packer, energy minimisation and a quality check (for example MolProbity) before using it.</p>';
-  $('#h-dl').onclick = () => { const s = S.slots.model; const hdr = ['REMARK   Comparative model built with ' + (window.cpName ? cpName('protein') : 'CCX Protein Builder'), 'REMARK   Template: ' + s.templateName, 'REMARK   Identity ' + pct(st.identity) + ', coverage ' + pct(st.coverage), 'REMARK   B-factor column holds the per-residue confidence (0-100)']; const blob = new Blob([PDB.write(s.model, { header: hdr })], { type: 'chemical/x-pdb' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'homology-model.pdb'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
+    '<p class="note">The model is drawn in its own colours so it is not confused with the template: blue residues are identical to the template, green are conservative substitutions, orange are other substitutions and magenta are modelled loops (see the key in the viewer). Choose "Model confidence" in the Colour list for the per-residue estimate (blue is higher). Confidence reflects identity to the template and distance from gaps; it is a heuristic, not a measured accuracy. The B-factor column of the downloaded file holds it. Run the model through a side-chain packer, energy minimisation and a quality check (for example MolProbity) before using it.</p>';
+  $('#h-cmp').hidden = false; renderCmp(); if (!$('#c-id').value && S.slots.template && /^[0-9][A-Za-z0-9]{3}$/.test(S.slots.template.name)) $('#c-id').value = S.slots.template.name.toUpperCase();
+  $('#h-dl').onclick = () => { const s = S.slots.model; const hdr = ['REMARK   Comparative model built with ' + (window.cpName ? cpName('protein') : 'CCX Protein'), 'REMARK   Template: ' + s.templateName, 'REMARK   Identity ' + pct(st.identity) + ', coverage ' + pct(st.coverage), 'REMARK   B-factor column holds the per-residue confidence (0-100)']; const blob = new Blob([PDB.write(s.model, { header: hdr })], { type: 'chemical/x-pdb' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'homology-model.pdb'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
   $('#h-tm').onclick = () => { if (S.slots.template) show('template'); }; $('#h-md').onclick = () => { if (S.slots.model) show('model'); };
 }
 
 /* ---------- controls ---------- */
 $$('#rep button').forEach(b => b.onclick = () => { $$('#rep button').forEach(x => x.classList.toggle('on', x === b)); V.set('rep', b.dataset.v); });
-$('#col').onchange = e => V.set('color', e.target.value);
+function colKey() {
+  const v = $('#col').value, k = $('#vkey'), sw = (c, t) => '<div><i style="background:' + c + '"></i>' + t + '</div>';
+  const rgb = a => 'rgb(' + a.map(x => Math.round(x * 255)).join(',') + ')';
+  if (v === 'model') k.innerHTML = '<b>Homology model</b>' + [['same', 'Identical to template'], ['sim', 'Conservative substitution'], ['diff', 'Other substitution'], ['loop', 'Modelled loop (Cα only)']].map(([q, t]) => sw(rgb(V.modelCol(q)), t)).join('');
+  else if (v === 'conf') k.innerHTML = '<b>Model confidence</b>' + [[95, 'Above 90'], [80, '70 to 90'], [60, '50 to 70'], [30, 'Below 50']].map(([b, t]) => sw(rgb(V.confCol(b)), t)).join('');
+  else if (v === 'dev') k.innerHTML = '<b>Distance from reference (Å)</b>' + [[0.5, 'Under 1'], [1.5, '1 to 2'], [3, '2 to 4'], [6, '4 to 8'], [12, 'Over 8']].map(([d, t]) => sw(rgb(V.devCol(d)), t)).join('') + '<div style="margin-top:2px"><span style="display:inline-block;width:11px;height:3px;background:#e8e8e8;margin-right:6px;vertical-align:2px"></span>Reference trace</div>';
+  else { k.hidden = true; return; } k.hidden = false;
+}
+$('#col').onchange = e => { V.set('color', e.target.value); colKey(); };
+$('#b-fetch').onclick = () => fetchId($('#f-id').value); $('#e-fetch').onclick = () => fetchId($('#e-id').value);
+$('#f-id').onkeydown = e => { if (e.key === 'Enter') fetchId(e.target.value); }; $('#e-id').onkeydown = e => { if (e.key === 'Enter') fetchId(e.target.value); };
 $('#lig').onchange = e => V.set('lig', e.target.checked);
 $('#b-spin').onclick = e => { V.st.spin = !V.st.spin; e.currentTarget.classList.toggle('on', V.st.spin); };
 $('#b-reset').onclick = () => V.fit();
 $('#b-png').onclick = () => { const a = document.createElement('a'); a.href = V.png(); a.download = 'protein.png'; document.body.appendChild(a); a.click(); a.remove(); };
-$('#b-fetch').onclick = () => fetchId($('#pdbid').value); $('#pdbid').onkeydown = e => { if (e.key === 'Enter') fetchId($('#pdbid').value); };
 $('#b-open').onclick = () => $('#f-open').click(); $('#f-open').onchange = async e => { const f = e.target.files[0]; if (f) loadText(await f.text(), f.name.replace(/\.[^.]+$/, '')); e.target.value = ''; };
-$('#b-ex').onclick = example; $('#b-ex2').onclick = example;
+$('#b-ex2').onclick = example;
+const entry = open => { $('#vmsg').hidden = !open; $('#b-pclose').hidden = !(open && cur()); if (open) $('#pastebox').focus(); };
+$('#b-paste').onclick = () => entry(true); $('#b-pclose').onclick = () => entry(false);
+$('#b-load').onclick = () => { const t = $('#pastebox').value; if (!t.trim()) { toast('Paste the PDB text into the box first.'); return; } loadText(t, 'pasted structure'); $('#pastebox').value = ''; };
 document.addEventListener('dragover', e => e.preventDefault()); document.addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadText(await f.text(), f.name.replace(/\.[^.]+$/, '')); });
 new MutationObserver(() => { if (cur()) { V.rebuild(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 window.__protein = { S, V, setStructure, example, loadText, computeSurface };

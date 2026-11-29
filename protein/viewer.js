@@ -1,4 +1,4 @@
-/* viewer.js: three.js viewer for CCX Protein Builder (cartoon, backbone, lines, ligands, surface, residue picking). */
+/* viewer.js: three.js viewer for CCX Protein (cartoon, backbone, lines, ligands, surface, residue picking). */
 (function (root) {
 'use strict';
 const CPK = { C: 0x909090, N: 0x3050f8, O: 0xff2a2a, S: 0xffe030, P: 0xff8000, H: 0xffffff, Zn: 0x7d80b0, Fe: 0xe06633, Mg: 0x8aff00, Ca: 0x3dff00, Cl: 0x1ff01f, F: 0x90e050, Br: 0xa62929, I: 0x940094, Se: 0xffa100 };
@@ -11,19 +11,24 @@ function create(host, THREE, PDB, Cartoon, Surface) {
   scene.add(new T.AmbientLight(0xffffff, 0.62)); const dl = new T.DirectionalLight(0xffffff, 0.85); dl.position.set(0.4, 0.8, 1); scene.add(dl); const dl2 = new T.DirectionalLight(0xffffff, 0.25); dl2.position.set(-1, -0.4, -0.6); scene.add(dl2);
   const grp = new T.Group(), inner = new T.Group(); grp.add(inner); scene.add(grp);
   const st = { model: null, rep: 'cartoon', color: 'ss', lig: true, surf: null, surfMode: 'hydro', surfOn: false, opacity: 0.9, sel: null, dist: 100, rad: 30, pan: [0, 0], center: [0, 0, 0], spin: false, dirty: true, onPick: null };
-  let objs = [], surfObj = null, selObj = null, lblObj = null, labels = true;
+  let objs = [], ovObj = null, surfObj = null, selObj = null, lblObj = null, labels = true;
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const free = o => { o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) { if (x.material.map) x.material.map.dispose(); x.material.dispose(); } }); };
   const need = () => { st.dirty = true; };
   /* ---------- colours ---------- */
   const confCol = b => b > 90 ? [0.05, 0.33, 0.8] : b > 70 ? [0.4, 0.75, 0.95] : b > 50 ? [0.98, 0.85, 0.22] : [0.98, 0.5, 0.2];
+  const MOD = { same: [0.3, 0.55, 0.95], sim: [0.3, 0.8, 0.5], diff: [0.98, 0.6, 0.18], loop: [0.9, 0.3, 0.75] };
+  const modelCol = q => MOD[q];
+  const devCol = d => d === undefined ? [0.6, 0.6, 0.62] : d < 1 ? [0.2, 0.45, 0.95] : d < 2 ? [0.4, 0.75, 0.95] : d < 4 ? [0.95, 0.85, 0.25] : d < 8 ? [0.98, 0.55, 0.2] : [0.85, 0.2, 0.2];
   function colorOf(r) {
     const m = st.model, c = m.chains.find(x => x.residues.includes(r)) || m.chains[0];
     switch (st.color) {
-      case 'chain': return CHAIN[Math.max(0, m.chains.indexOf(c)) % CHAIN.length];
+      case 'chain': return CHAIN[Math.max(0, st.chainIds ? st.chainIds.indexOf(c.id) : m.chains.indexOf(c)) % CHAIN.length];
       case 'rainbow': { const i = c.residues.indexOf(r), t = i / Math.max(1, c.residues.length - 1), col = new T.Color().setHSL(0.66 * (1 - t), 0.75, 0.55); return [col.r, col.g, col.b]; }
       case 'hydro': return Surface.ramp(Surface.HYDRO, Math.max(-1, Math.min(1, (PDB.KD[r.aa] || 0) / 4.5)));
       case 'charge': return 'KR'.includes(r.aa) ? [0.25, 0.4, 0.92] : 'DE'.includes(r.aa) ? [0.9, 0.25, 0.25] : r.aa === 'H' ? [0.6, 0.72, 0.95] : [0.72, 0.72, 0.72];
+      case 'model': return r.loop ? MOD.loop : r.same ? MOD.same : r.sim ? MOD.sim : r.same === undefined ? SSC[r.ss] || SSC.C : MOD.diff;
+      case 'dev': return devCol(r.dev);
       case 'conf': return confCol(r.conf !== undefined ? r.conf : (r.at.CA.b || 0));
       case 'bfac': { const b = r.at.CA.b || 0, t = Math.max(0, Math.min(1, (b - 10) / 70)), col = new T.Color().setHSL(0.66 * (1 - t), 0.8, 0.5); return [col.r, col.g, col.b]; }
       default: return SSC[r.ss] || SSC.C;
@@ -113,6 +118,10 @@ function create(host, THREE, PDB, Cartoon, Surface) {
     set(k, v) { st[k] = v; if (k === 'surfOn' || k === 'surfMode' || k === 'opacity') { if (k === 'opacity' && surfObj) { surfObj.material.opacity = v; surfObj.material.transparent = v < 0.99; surfObj.material.needsUpdate = true; need(); } else applySurface(); } else rebuild(); },
     select(r) { st.sel = r; updateSel(); if (r) { const a = r.at.CA; /* centre on the residue */ const c = st.center, p = new T.Vector3(a.x - c[0], a.y - c[1], a.z - c[2]).applyQuaternion(grp.quaternion); st.pan = [p.x, p.y]; place(); } need(); },
     setSurface(s) { st.surf = s; applySurface(); }, spin(v) { st.spin = v; },
+    modelCol, confCol, devCol,
+    setOverlay(runs) { if (ovObj) { inner.remove(ovObj); free(ovObj); ovObj = null; } if (runs && runs.length) { const g = new T.Group(), geo = new T.CylinderGeometry(0.2, 0.2, 1, 6, 1, true), sph = new T.SphereGeometry(0.2, 6, 5), mat = new T.MeshPhongMaterial({ color: 0xe8e8e8, shininess: 20 }), up = new T.Vector3(0, 1, 0);
+        for (const run of runs) for (let i = 0; i < run.length - 1; i++) { const A = new T.Vector3(...run[i]), B = new T.Vector3(...run[i + 1]), d = B.clone().sub(A), m = new T.Mesh(geo, mat); m.position.copy(A.clone().add(B).multiplyScalar(0.5)); m.scale.set(1, d.length(), 1); m.quaternion.setFromUnitVectors(up, d.normalize()); g.add(m); const s2 = new T.Mesh(sph, mat); s2.position.copy(A); g.add(s2); }
+        ovObj = g; inner.add(g); } need(); },
     png() { ren.render(scene, cam); return ren.domElement.toDataURL('image/png'); }, colorOf,
   };
 }

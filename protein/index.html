@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title data-brand="protein">CCX Protein Builder</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.2" type="image/svg+xml">
+<title data-brand="protein">CCX Protein</title>
+<link rel="icon" href="../shared/favicon.svg?v=0.6.3" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.2"></script>
-<script src="../shared/brand.js?v=0.6.2"></script>
-<script src="../shared/versions.js?v=0.6.2"></script>
+<script src="../shared/theme.js?v=0.6.3"></script>
+<script src="../shared/brand.js?v=0.6.3"></script>
+<script src="../shared/versions.js?v=0.6.3"></script>
 <script src="../shared/vendor/three.min.js"></script>
 <style>
 :root{
@@ -25,7 +25,7 @@
   --bg:#F0EEE6; --panel:#FAF9F5; --line:#DDD9CC; --fg:#1F1E1D; --muted:#6B665C;
   --accent:#C15F3C; --accent-soft:rgba(193,95,60,.12); --accent-fg:#FFFFFF; --paper:#FFFFFF;
   --stage:#FFFFFF; --warn:#B26A00; --danger:#B83227; --good:#1F7A3D; --sel:rgba(193,95,60,.16);
-  --helix:#D9503F; --sheet:#E0A81C; --coil:#9496A6;
+  --helix:#D9503F; --sheet:#E0A81C; --coil:#9496A6; --g-ex:#1F7A3D; --g-good:#8A7300; --g-fair:#B26A00; --g-poor:#B83227;
   color-scheme:light;
 }
 *{box-sizing:border-box}
@@ -60,7 +60,10 @@ input[type=range]{accent-color:var(--accent);width:110px}
 .tools{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 #vbox{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--stage);min-height:260px}
 #v3{position:absolute;inset:0}
-#vmsg{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:20px}
+#vmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:20px;background:var(--stage);overflow:auto;z-index:3}
+.entry{width:min(560px,100%);display:flex;flex-direction:column;gap:8px}
+ol.how{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:12px}
+textarea.paste{min-height:90px}
 #vhint{position:absolute;left:10px;right:10px;bottom:4px;color:var(--muted);font-size:11px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #vinfo{position:absolute;left:10px;top:8px;right:10px;font-size:12px;color:var(--fg);pointer-events:none;text-shadow:0 0 4px var(--stage),0 0 4px var(--stage)}
 #vinfo b{font-weight:600}
@@ -117,26 +120,50 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);background:var(
 @keyframes sp{to{transform:rotate(360deg)}}
 @media (max-width:980px){body{padding-block:8px}#shell{height:auto}#main{grid-template-columns:minmax(0,1fr)}#left{grid-template-rows:auto 440px auto}#pane{max-height:none}}
 @media (max-width:700px){#sub{display:none}}
+.idin{width:96px;background:var(--panel2,var(--panel));border:1px solid var(--line);border-radius:8px;color:var(--fg);padding:5px 8px;font:inherit;font-size:12px;text-transform:uppercase}
+#vkey{position:absolute;left:12px;bottom:34px;background:color-mix(in srgb,var(--panel) 88%,transparent);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px;line-height:1.7;pointer-events:none}
+#vkey i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.idin.big{width:84px}
+.or{font-size:11px;color:var(--muted,#888);padding:0 2px}
+.fetchbox{border:1px solid var(--accent);border-radius:12px;padding:16px 18px;background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.fetchbox h2{margin:0 0 4px;font-size:18px;color:var(--fg)}.fetchbox .note{color:var(--fg);opacity:.8}
+.idin.huge{width:150px;font-size:20px;padding:9px 12px;letter-spacing:.08em;text-align:center}
+.btn.huge{font-size:15px;padding:10px 18px}
+.orline{display:flex;align-items:center;gap:10px;color:var(--muted,#888);font-size:12px}.orline:before,.orline:after{content:"";flex:1;height:1px;background:var(--line)}
+.ref-cmp .rowb{margin:6px 0}.devplot{width:100%;height:64px;display:block;border:1px solid var(--line);border-radius:8px;margin:6px 0}
+#chboxes{display:inline-flex;flex-wrap:wrap;gap:4px 10px;max-width:340px}#chboxes label{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;cursor:pointer}#chboxes i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.grade{--gc:var(--g-poor);border-left:6px solid var(--gc);background:color-mix(in srgb,var(--gc) 14%,transparent);padding:10px 12px;border-radius:10px;margin:8px 0}.grade b{display:block;font-size:18px;color:var(--gc);margin-bottom:2px}.grade span{font-size:12.5px;line-height:1.45}
+.g-excellent{--gc:var(--g-ex)}.g-good{--gc:var(--g-good)}.g-fair{--gc:var(--g-fair)}.g-poor{--gc:var(--g-poor)}
+.pill.g{color:var(--gc);background:color-mix(in srgb,var(--gc) 16%,transparent);border:1px solid color-mix(in srgb,var(--gc) 55%,transparent);font-weight:600}
+.gscale{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;margin:2px 0 6px}.gscale i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+:root{--g-ex:#6CCB8A;--g-good:#E8D44D;--g-fair:#F0993E;--g-poor:#F27C71}
 </style>
 </head>
 <body>
 <div id="shell">
   <header id="top">
-    <a class="brand" href="../" title="All tools" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 18c3-9 5 3 8-6s5 3 8-6"/><path d="M4 21l16-1" opacity=".5"/></svg><span data-brand="protein">CCX Protein Builder</span></a>
-    <span id="sub">View protein structure at every level, colour a surface by hydrophobicity or charge, and build a homology model.</span>
+    <a class="brand" href="../" title="All tools" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 18c3-9 5 3 8-6s5 3 8-6"/><path d="M4 21l16-1" opacity=".5"/></svg><span data-brand="protein">CCX Protein</span></a>
+    <span id="sub">View a protein at every level, colour its surface by hydrophobicity or charge, and build a homology model.</span>
     <button id="b-theme" class="btn" title="Switch light / dark">Theme</button>
   </header>
   <div id="main">
     <section id="left">
       <div id="ctl">
-        <div class="grp"><input type="text" id="pdbid" maxlength="4" placeholder="PDB ID" size="6" aria-label="PDB ID" style="text-transform:uppercase;width:76px"><button class="btn sm" id="b-fetch" title="Download an entry from RCSB (needs internet)">Fetch</button><button class="btn sm" id="b-open">Open file</button><button class="btn sm" id="b-ex">Example</button><input type="file" id="f-open" accept=".pdb,.ent,.txt" hidden></div>
+        <div class="grp"><input type="text" id="f-id" class="idin big" maxlength="4" placeholder="PDB ID" aria-label="PDB ID" spellcheck="false" autocomplete="off"><button class="btn sm pri" id="b-fetch" title="Download this entry from the PDB (recommended)">Fetch</button><span class="or">or</span><button class="btn sm" id="b-open">Open file</button><button class="btn sm" id="b-paste" title="Paste PDB text">Paste PDB text</button><input type="file" id="f-open" accept=".pdb,.ent,.txt" hidden></div>
         <div class="grp"><label>Style</label><div class="seg" id="rep"><button data-v="cartoon" class="on">Cartoon</button><button data-v="trace">Backbone</button><button data-v="lines">Lines</button></div></div>
-        <div class="grp"><label for="col">Colour</label><select id="col"><option value="ss">Secondary structure</option><option value="chain">Chain</option><option value="rainbow">N to C rainbow</option><option value="hydro">Hydrophobicity</option><option value="charge">Residue charge</option><option value="bfac">B-factor</option></select></div>
+        <div class="grp"><label for="col">Colour</label><select id="col"><option value="ss">Secondary structure</option><option value="chain">Chain</option><option value="rainbow">N to C rainbow</option><option value="hydro">Hydrophobicity</option><option value="charge">Residue charge</option><option value="bfac">B-factor</option><option value="model" hidden>Model vs template</option><option value="conf" hidden>Model confidence</option><option value="dev" hidden>Deviation from reference</option></select></div>
         <label class="chk"><input type="checkbox" id="lig" checked> Ligands</label>
+        <div class="grp" id="chgrp" hidden><label>Chains</label><span id="chboxes"></span></div>
         <div class="tools"><button class="btn sm" id="b-spin">Spin</button><button class="btn sm" id="b-reset">Reset view</button><button class="btn sm" id="b-png">PNG</button></div>
       </div>
-      <div id="vbox"><div id="v3"></div><div id="vinfo"></div>
-        <div id="vmsg"><div>Open a PDB file, fetch an entry by ID, or load the example to begin.</div><button class="btn pri" id="b-ex2">Load example (Abl kinase, 1IEP)</button></div>
+      <div id="vbox"><div id="v3"></div><div id="vinfo"></div><div id="vkey" hidden></div>
+        <div id="vmsg"><div class="entry">
+          <div class="fetchbox"><h2>Load a structure by PDB ID</h2><p class="note">The quickest way. Type the 4-character ID of any entry in the Protein Data Bank and press Fetch.</p>
+            <div class="rowb"><input type="text" id="e-id" class="idin huge" maxlength="4" placeholder="1IEP" aria-label="PDB ID" spellcheck="false" autocomplete="off"><button class="btn pri huge" id="e-fetch">Fetch from the PDB</button></div></div>
+          <div class="orline"><span>or</span></div>
+          <p class="note">Paste the text of a PDB file (on rcsb.org choose Display Files &gt; PDB Format and copy the page), drop a .pdb file here, or use Open file.</p>
+          <textarea id="pastebox" class="paste" placeholder="Paste the PDB text here (lines starting with ATOM and HETATM)" spellcheck="false" aria-label="PDB text"></textarea>
+          <div class="rowb"><button class="btn" id="b-load">Load pasted PDB text</button><button class="btn" id="b-ex2">Load example (Abl kinase, 1IEP)</button><button class="btn" id="b-pclose" hidden>Close</button></div></div></div>
         <div id="vhint">Drag: rotate · Right-drag or Shift-drag: move · Wheel: zoom · Click: select a residue · Double-click: reset</div></div>
       <div id="seqbox" hidden><div id="seqhead"><label>Chain <select id="chsel"></select></label><span class="key"><i style="background:var(--helix)"></i>helix <i style="background:var(--sheet)"></i>strand <i style="background:var(--muted)"></i>coil</span><button class="btn sm" id="b-fasta">Copy FASTA</button></div><div id="seq"></div></div>
     </section>
@@ -163,12 +190,17 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);background:var(
           </div>
           <div class="sec"><h3>2 · Target sequence</h3>
             <div class="field"><textarea id="h-seq" spellcheck="false" placeholder="Paste the sequence to model (FASTA or one-letter codes)"></textarea></div>
-            <div class="rowb"><button class="btn sm" id="h-demo" title="Makes a divergent copy of the template sequence: about 30% substitutions, one deletion and one insertion">Make demo target</button><button class="btn sm" id="h-find" title="Searches RCSB by sequence (needs internet)">Find templates (RCSB)</button></div>
-            <div id="h-hits" class="hits"></div>
-          </div>
+            <div class="rowb"><button class="btn sm" id="h-demo" title="Makes a divergent copy of the template sequence: about 30% substitutions, one deletion and one insertion">Make demo target</button></div>
+                      </div>
           <div class="sec"><h3>3 · Align and build</h3>
             <div class="rowb"><button class="btn pri" id="h-build">Align and build model</button><label class="chk"><input type="checkbox" id="h-lig" checked> Keep ligands</label></div>
             <div id="h-out"></div>
+          </div>
+          <div class="sec ref-cmp" id="h-cmp" hidden><h3>4 · Check against a known structure</h3>
+            <p class="note">Compare the model with an experimental structure of the same protein: it is superposed on the reference and scored (RMSD, GDT_TS, TM-score), and each residue is coloured by how far it is from the reference.</p>
+            <div class="rowb"><input type="text" id="c-id" class="idin huge" maxlength="4" placeholder="PDB ID" aria-label="Reference PDB ID" spellcheck="false" autocomplete="off"><button class="btn pri" id="c-fetch">Fetch and compare</button></div>
+            <div class="rowb"><button class="btn sm" id="c-open">Open reference file</button><button class="btn sm" id="c-tmpl" title="Use the loaded template structure as the reference">Use the template</button><input type="file" id="c-file" accept=".pdb,.ent,.txt" hidden></div>
+            <div id="c-out"></div>
           </div>
         </div>
       </div>
@@ -176,13 +208,15 @@ textarea{width:100%;min-height:84px;border:1px solid var(--line);background:var(
   </div>
 </div>
 <div id="toast" hidden></div>
-<script src="pdb.js?v=0.6.2"></script>
-<script src="align.js?v=0.6.2"></script>
-<script src="homology.js?v=0.6.2"></script>
-<script src="surface.js?v=0.6.2"></script>
-<script src="cartoon.js?v=0.6.2"></script>
-<script src="viewer.js?v=0.6.2"></script>
-<script src="app.js?v=0.6.2"></script>
-<script src="../shared/nav.js?v=0.6.2"></script>
+<script src="../shared/fetchpdb.js?v=0.6.3"></script>
+<script src="pdb.js?v=0.6.3"></script>
+<script src="align.js?v=0.6.3"></script>
+<script src="homology.js?v=0.6.3"></script>
+<script src="compare.js?v=0.6.3"></script>
+<script src="surface.js?v=0.6.3"></script>
+<script src="cartoon.js?v=0.6.3"></script>
+<script src="viewer.js?v=0.6.3"></script>
+<script src="app.js?v=0.6.3"></script>
+<script src="../shared/nav.js?v=0.6.3"></script>
 </body>
 </html>

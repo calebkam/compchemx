@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform">CompChemX</title>
-<link rel="icon" href="shared/favicon.svg?v=0.6.2" type="image/svg+xml">
+<link rel="icon" href="shared/favicon.svg?v=0.6.3" type="image/svg+xml">
 <meta name="description" content="CompChemX: browser-based tools for drawing molecules and docking them to proteins. Everything runs locally in your browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="shared/theme.js?v=0.6.2"></script>
-<script src="shared/brand.js?v=0.6.2"></script>
-<script src="shared/versions.js?v=0.6.2"></script>
+<script src="shared/theme.js?v=0.6.3"></script>
+<script src="shared/brand.js?v=0.6.3"></script>
+<script src="shared/versions.js?v=0.6.3"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -68,7 +68,7 @@ code{font:12.5px var(--mono);background:var(--bg);padding:1px 5px;border-radius:
 
   <section class="hero">
     <h1>Chemistry tools that run in <span class="hl">your browser.</span></h1>
-    <p>Draw molecules, build them in 3D and dock them to proteins. No install, no server, and nothing you enter leaves your machine.</p>
+    <p>Built by Chemists, for Chemists. Draw molecules, predict and process NMR spectra, view proteins and build homology models, and dock ligands. No install and no server: your molecules, spectra and files stay on your machine.</p>
   </section>
 
   <div id="groups"></div>
@@ -94,7 +94,7 @@ const TOOLS = [
   { group: 'nmr', name: cpName('nmr'), href: 'nmr/', icon: 'nmr', tag: 'Predict spectra',
     text: 'Draw a molecule and see its predicted 1H and 13C NMR spectrum: shifts, multiplets, integrals and DEPT-135, at the field strength you choose.' },
   { group: 'nmr', name: cpName('nmrread'), href: 'nmrread/', icon: 'nmrread', tag: 'Read FIDs', status: 'Beta',
-    text: 'Open a Bruker or JCAMP-DX FID, process it (Fourier transform, phasing, baseline, referencing) and export a publication-ready spectrum as SVG or PNG.' },
+    text: 'Open a Bruker or JCAMP-DX FID, process it (Fourier transform, phasing, baseline, referencing) and export a publication-ready spectrum as PDF, SVG or PNG.' },
   { group: 'gen', name: cpName('shape'), href: 'shape/', icon: 'shape', tag: 'Lewis and VSEPR', status: 'Beta',
     text: 'Draw a molecule and get its Lewis structure with resonance forms, VSEPR geometry and shape, polarity, and a 3D view showing lone pairs, bonds and pi electron clouds.' }
 ];

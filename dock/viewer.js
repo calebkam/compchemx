@@ -12,7 +12,7 @@ class Viewer {
     this.host = host; this.layers = {}; this.dirty = true; this.dark = false; this.dist = 60; this.pointers = new Map();
     const T = root.THREE; if (!T) throw new Error('three.js did not load');
     this.T = T;
-    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.localClippingEnabled = true; this.cut = 0; this.surfPlane = new T.Plane(new T.Vector3(0, 0, -1), 0);
+    const r = this.renderer = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.localClippingEnabled = true; this.cut = 0; /* slide right to 60 for no cut */ this.surfPlane = new T.Plane(new T.Vector3(0, 0, -1), 0);
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); r.domElement.style.cssText = 'width:100%;height:100%;display:block;touch-action:none;cursor:grab';
     host.appendChild(r.domElement);
     this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(35, 1, 1, 3000); this.camera.position.set(0, 0, this.dist);
@@ -34,9 +34,9 @@ class Viewer {
     el.addEventListener('wheel', e => { e.preventDefault(); this.dist = Math.min(600, Math.max(4, this.dist * Math.exp(e.deltaY * 0.0015))); this._cam(); }, { passive: false });
     el.addEventListener('dblclick', () => this.resetRotation());
   }
-  _cam() { this.camera.position.z = this.dist; this.camera.near = Math.max(0.5, this.dist - (this.clipFront != null ? this.clipFront : (this.slab || 200))); this.camera.far = this.dist + (this.slab || 400); this.camera.updateProjectionMatrix(); this.dirty = true; }
+  _cam() { /* deep depth range like CCX Protein: nothing is clipped at the back, and close-ups are not cut off */ this.camera.position.z = this.dist; this.camera.near = Math.max(0.3, Math.min(this.dist * 0.08, 4)); this.camera.far = this.dist + 1500; this.camera.updateProjectionMatrix(); this.dirty = true; }
   resize() { const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.dirty = true; }
-  _loop() { const f = () => { if (this.dirty) { this.dirty = false; this.surfPlane.constant = this.pivot.position.z + this.cut; this.renderer.render(this.scene, this.camera); } requestAnimationFrame(f); }; f(); }
+  _loop() { const f = () => { if (this.dirty) { this.dirty = false; this.surfPlane.constant = this.cut >= 60 ? 1e5 : this.pivot.position.z + this.cut; this.renderer.render(this.scene, this.camera); } requestAnimationFrame(f); }; f(); }
   resetRotation() { this.pivot.quaternion.identity(); this.pivot.position.set(0, 0, 0); this.dirty = true; }
   frame(c, radius) { this.slab = 0; this.clipFront = null; this.root.position.set(-c[0], -c[1], -c[2]); this.pivot.position.set(0, 0, 0); this.dist = Math.max(10, radius * 2.7); this._cam(); }
   clearLayer(n) { const o = this.layers[n]; if (!o) return; this.root.remove(o); o.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach(m => m.dispose()); }); delete this.layers[n]; this.dirty = true; }
@@ -62,8 +62,25 @@ class Viewer {
     }
     this._put(name, g); return g;
   }
+  /* the receptor as a model the Protein tool's code understands (backbone atoms only), cached on the record */
+  recModel(rec) {
+    if (rec.__model) return rec.__model; const PD = root.PDB; if (!PD) return null; const chains = new Map(), seen = new Map();
+    for (let i = 0; i < rec.n; i++) { const m = rec.meta[i]; if (m.het) continue; const k = m.chain + '|' + m.resi; let r = seen.get(k);
+      if (!r) { r = { name: m.res, aa: PD.T2O[m.res] || 'A', num: m.resi, ic: '', chain: m.chain, atoms: [], at: {}, ss: 'C' }; seen.set(k, r); let c = chains.get(m.chain); if (!c) chains.set(m.chain, c = { id: m.chain, residues: [] }); c.residues.push(r); }
+      if (['N', 'CA', 'C', 'O'].includes(m.name) && !r.at[m.name]) { const a = { n: m.name, el: m.el, x: rec.X[3*i], y: rec.X[3*i+1], z: rec.X[3*i+2], b: 0, occ: 1 }; r.atoms.push(a); r.at[m.name] = a; } }
+    const model = { chains: [...chains.values()].map(c => (c.residues = c.residues.filter(r => r.at.CA), c)).filter(c => c.residues.length), hets: [] }; PD.dssp(model); return rec.__model = model;
+  }
   trace(name, rec) {
-    const T = this.T, g = new T.Group(), chains = new Map();
+    const T = this.T, g = new T.Group();
+    const model = root.Cartoon && root.PDB ? this.recModel(rec) : null;
+    if (model && model.chains.length) {
+      const SSC = this.dark ? { H: [0.86, 0.45, 0.4], E: [0.9, 0.72, 0.32], C: [0.62, 0.65, 0.72] } : { H: [0.82, 0.38, 0.33], E: [0.85, 0.64, 0.2], C: [0.55, 0.58, 0.66] };
+      const m = root.Cartoon.build(model, r => SSC[r.ss] || SSC.C), geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(m.pos, 3)); geo.setAttribute('normal', new T.BufferAttribute(m.nor, 3)); geo.setAttribute('color', new T.BufferAttribute(m.col, 3)); geo.setIndex(new T.BufferAttribute(m.idx, 1));
+      g.add(new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, transparent: true, opacity: this.dark ? 0.8 : 0.88 })));
+      this._put(name, g); return;
+    }
+    const chains = new Map();
     for (let i = 0; i < rec.n; i++) { const m = rec.meta[i]; if (m.name !== 'CA' || m.het) continue; let c = chains.get(m.chain); if (!c) chains.set(m.chain, c = []); c.push(new T.Vector3(rec.X[3*i], rec.X[3*i+1], rec.X[3*i+2])); }
     let ci = 0;
     for (const pts of chains.values()) { const segs = [[]]; pts.forEach((p, k) => { if (k && p.distanceTo(pts[k-1]) > 4.8) segs.push([]); segs[segs.length - 1].push(p); });
@@ -127,6 +144,7 @@ class Viewer {
         else if (ins.length === 3) tri(edge(out[0], ins[0]), edge(out[0], ins[1]), edge(out[0], ins[2]));
         else if (ins.length === 2) { const q0 = edge(ins[0], out[0]), q1 = edge(ins[0], out[1]), q2 = edge(ins[1], out[1]), q3 = edge(ins[1], out[0]); tri(q0, q1, q2); tri(q0, q2, q3); } }
     }
+    if (o.recolor && P.length) { const cc = o.recolor(P); if (cc && cc.length === P.length) for (let q = 0; q < cc.length; q++) Cc[q] = cc[q]; } /* optional per-vertex colours (hydrophobicity, charge) */
     const g = new T.Group(); if (P.length) { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(Cc, 3));
       const m = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true, side: T.FrontSide, clippingPlanes: [this.surfPlane] })); m.renderOrder = 1; g.add(m);
       /* where the cut opens the surface you see its inside; a flat colour there reads as a solid cross-section instead of a hollow shell */
@@ -134,7 +152,7 @@ class Viewer {
     this._put(name, g); return P.length / 9;
   }
   snapshot(w, h) {
-    const r = this.renderer, c = r.domElement, pr = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.surfPlane.constant = this.pivot.position.z + this.cut; r.render(this.scene, this.camera);
+    const r = this.renderer, c = r.domElement, pr = r.getPixelRatio(); r.setPixelRatio(1); r.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.surfPlane.constant = this.cut >= 60 ? 1e5 : this.pivot.position.z + this.cut; r.render(this.scene, this.camera);
     const url = c.toDataURL('image/png'); r.setPixelRatio(pr); this.resize(); this.dirty = true; return url;
   }
 }

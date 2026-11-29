@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.2" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.6.3" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.2"></script>
-<script src="../shared/brand.js?v=0.6.2"></script>
-<script src="../shared/versions.js?v=0.6.2"></script>
+<script src="../shared/theme.js?v=0.6.3"></script>
+<script src="../shared/brand.js?v=0.6.3"></script>
+<script src="../shared/versions.js?v=0.6.3"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -59,7 +59,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
   <header>
     <a class="btn" href="../" id="home">&larr; Home</a>
     <span class="sp"></span>
-    <button class="btn" id="theme" type="button">Light mode</button>
+    <span id="cp-ver" style="margin-right:8px;font:500 12px/1 ui-monospace,monospace;color:var(--muted,#888);white-space:nowrap"></span><button class="btn" id="theme" type="button">Light mode</button>
   </header>
   <h1>Changelog and References</h1>
   <p class="lead">How to cite our work, the changelog of CompChemX, and the references.</p>
@@ -88,10 +88,20 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
-    ["0.6.2", "2026-11-29", ["New tool, CCX Protein Builder (Beta), in Computational Chemistry; it replaces the Coming Soon placeholder card.",
-      "Protein Builder: opens a PDB file, drag and drop, or an RCSB entry by ID. Shows primary structure (sequence strip, MW, pI, GRAVY, composition), secondary structure (DSSP-style assignment from the coordinates, segment list) and tertiary structure (cartoon, backbone and line views, radius of gyration, disulfides, ligands). Colour by secondary structure, chain, rainbow, hydrophobicity, residue charge or B-factor. Click a residue or sequence letter to select it.",
-      "Protein Builder: molecular surface (Gaussian approximation) coloured by hydrophobicity (Kyte-Doolittle) or by a screened-Coulomb electrostatic map with an adjustable pH. Opacity control.",
-      "Protein Builder: homology modelling in the browser. Aligns a target sequence to a template chain (BLOSUM62, affine gaps), copies the backbone and conserved side chains, keeps shared atoms for substituted residues, adds Cα-only loops for insertions, reports identity, coverage, breaks and close contacts, colours by per-residue confidence and downloads the model as PDB. Optional template search through RCSB.",
+    ["0.6.3", "2026-11-30", ["Protein Builder is now called Protein (CCX Protein).",
+      "Protein: Fetch by PDB ID (from rcsb.org, with PDBe as a fallback; only the ID is sent) is the first and most prominent way to load a structure, shown as a large highlighted box. Pasting PDB text (the same entry as Dock), opening a file and dropping a file are the secondary options. The RCSB template search is removed. The example is offered only while nothing is open, and Paste PDB text in the toolbar reopens the entry box.",
+      "Protein: chains can be shown or hidden with tick boxes in the toolbar, as in Dock. The cartoon, ligands, selection and the surface (hydrophobicity and charge) use only the ticked chains.",
+      "Protein: a homology model opens in its own colours (blue identical to the template, green conservative substitution, orange other substitution, magenta modelled loop) with a key in the viewer. Model confidence is still available in the Colour list.",
+      "Protein: Homology has a new step, Check against a known structure. Fetch an experimental structure by PDB ID (or open a file, or use the template), and the model is superposed on it and scored: Cα RMSD (all and within 4 Å), GDT_TS, TM-score, side-chain RMSD for identical residues and secondary structure agreement. The match is ranked with a colour-coded banner and coloured scores (green Excellent, yellow Good, orange Fair, red Poor, or No match when the fold differs). Each residue can be coloured by its distance from the reference, with a per-residue plot and an optional reference trace in the viewer.",
+      "Protein: fixed \"Could not read that file: ... is not iterable\", which stopped any structure containing a disulfide bond from loading.",
+      "Dock: Fetch by PDB ID is added to the target step, as the first and most prominent way to load a protein.",
+      "Dock: the 3D view now draws the protein as a cartoon (helices, strands, coil), and the surface can be coloured by element, hydrophobicity or charge, using the same code as Protein.",
+      "Dock: the 3D camera now uses the same deep depth range as Protein, so the background is no longer cut off and the surface is not clipped in close-ups. The surface Cut slider now runs to a no-cut position at the right.",
+      "All tool pages and the changelog show the platform version next to the dark/light mode button (the home page keeps its version chip by the logo)."]],
+    ["0.6.2", "2026-11-29", ["New tool, CCX Protein Builder (Beta; renamed CCX Protein in 0.6.3), in Computational Chemistry; it replaces the Coming Soon placeholder card.",
+      "Protein: opens a PDB file, drag and drop, or an RCSB entry by ID. Shows primary structure (sequence strip, MW, pI, GRAVY, composition), secondary structure (DSSP-style assignment from the coordinates, segment list) and tertiary structure (cartoon, backbone and line views, radius of gyration, disulfides, ligands). Colour by secondary structure, chain, rainbow, hydrophobicity, residue charge or B-factor. Click a residue or sequence letter to select it.",
+      "Protein: molecular surface (Gaussian approximation) coloured by hydrophobicity (Kyte-Doolittle) or by a screened-Coulomb electrostatic map with an adjustable pH. Opacity control.",
+      "Protein: homology modelling in the browser. Aligns a target sequence to a template chain (BLOSUM62, affine gaps), copies the backbone and conserved side chains, keeps shared atoms for substituted residues, adds Cα-only loops for insertions, reports identity, coverage, breaks and close contacts, colours by per-residue confidence and downloads the model as PDB. Optional template search through RCSB.",
       "NMR Sim and NMR Read: the vertical axis of 2D spectra starts at the top with the lowest ppm and rises downward."]],
     ["0.6.1", "2026-11-29", ["NMR Sim: 2D peaks are drawn at their real size (multiplet width plus line width in ¹H, about 0.35–0.5 ppm in ¹³C) instead of fixed-size discs, so they stay sharp when zooming. The ¹H projection shows the full multiplet structure.",
       "CCX Draw (all tools): a Hide panel / Show panel button hides the side panel (Selection, Arrange, Structure, Templates) and gives the drawing area the space. The choice is remembered. Clear all is now red."]],
@@ -135,5 +145,6 @@ if (!window.CPTheme) { const R = document.documentElement; R.dataset.theme = 'da
 const tb = $('#theme'), sync = () => { const d = window.CPTheme.get() === 'dark'; tb.textContent = d ? 'Light mode' : 'Dark mode'; };
 tb.addEventListener('click', () => window.CPTheme.toggle()); window.addEventListener('cp-theme', sync); sync();
 </script>
+<script>(function(){var e=document.getElementById("cp-ver"),v=(window.CP_VERSIONS||{}).site;if(e)e.textContent=v?window.cpVer(v):"";})();</script>
 </body>
 </html>
