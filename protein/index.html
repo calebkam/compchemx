@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title data-brand="protein">CCX Protein Builder</title>
+<link rel="icon" href="../shared/favicon.svg?v=0.6.2" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="../shared/theme.js?v=0.6.2"></script>
+<script src="../shared/brand.js?v=0.6.2"></script>
+<script src="../shared/versions.js?v=0.6.2"></script>
+<script src="../shared/vendor/three.min.js"></script>
+<style>
+:root{
+  --bg:#1A1918; --panel:#232220; --line:#3A3835; --fg:#ECE8E1; --muted:#9A958B;
+  --accent:#D97757; --accent-soft:rgba(217,119,87,.16); --accent-fg:#1F0E07; --paper:#2B2926;
+  --stage:#151413; --warn:#E6A33D; --danger:#F27C71; --good:#6CCB8A; --sel:rgba(217,119,87,.22);
+  --helix:#E8665A; --sheet:#F2BF40; --coil:#A8AAB8;
+  --ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F0EEE6; --panel:#FAF9F5; --line:#DDD9CC; --fg:#1F1E1D; --muted:#6B665C;
+  --accent:#C15F3C; --accent-soft:rgba(193,95,60,.12); --accent-fg:#FFFFFF; --paper:#FFFFFF;
+  --stage:#FFFFFF; --warn:#B26A00; --danger:#B83227; --good:#1F7A3D; --sel:rgba(193,95,60,.16);
+  --helix:#D9503F; --sheet:#E0A81C; --coil:#9496A6;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 var(--ui);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#shell{height:100%;min-height:640px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.brand svg{width:22px;height:22px;color:var(--accent)}
+#sub{flex:1;min-width:0;color:var(--muted);font-size:12px}
+.btn{height:30px;padding:0 11px;border:1px solid var(--line);background:var(--paper);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.sm{height:26px;padding:0 8px;font-size:12px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}
+.btn:disabled{opacity:.5;cursor:default}
+#main{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:10px;min-height:0}
+#left{display:grid;grid-template-rows:auto minmax(260px,1fr) auto;gap:10px;min-height:0;min-width:0}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.grp{display:flex;align-items:center;gap:6px}
+.grp label{color:var(--muted);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{height:28px;border:0;border-right:1px solid var(--line);background:var(--paper);padding:0 10px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-fg);font-weight:500}
+select,input[type=text],input[type=number]{height:28px;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:0 6px}
+input[type=range]{accent-color:var(--accent);width:110px}
+.chk{display:inline-flex;align-items:center;gap:5px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+#vbox{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--stage);min-height:260px}
+#v3{position:absolute;inset:0}
+#vmsg{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;color:var(--muted);padding:20px}
+#vhint{position:absolute;left:10px;right:10px;bottom:4px;color:var(--muted);font-size:11px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vinfo{position:absolute;left:10px;top:8px;right:10px;font-size:12px;color:var(--fg);pointer-events:none;text-shadow:0 0 4px var(--stage),0 0 4px var(--stage)}
+#vinfo b{font-weight:600}
+#seqbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-height:190px;overflow:auto}
+#seqhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:4px}
+#seq{font:12px/1.15 var(--mono);display:flex;flex-direction:column;gap:6px}
+.row{display:grid;grid-template-columns:44px 1fr;gap:6px}
+.rn{color:var(--muted);text-align:right;font-size:10.5px;padding-top:2px}
+.rs{display:flex;flex-wrap:wrap;gap:0 5px}
+.blk{display:inline-flex}
+.aa{display:inline-block;width:11px;text-align:center;cursor:pointer;border-radius:2px}
+.aa:hover{outline:1px solid var(--fg)}
+.aa.sel{outline:2px solid var(--fg);background:var(--sel)}
+.aa.H{background:color-mix(in srgb,var(--helix) 38%,transparent)}
+.aa.E{background:color-mix(in srgb,var(--sheet) 42%,transparent)}
+.aa.L{background:color-mix(in srgb,var(--muted) 26%,transparent);font-style:italic}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#right{display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;min-height:0;min-width:0}
+#tabs{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;gap:4px}
+#tabs button{flex:1;height:30px;border:0;background:transparent;border-radius:6px}
+#tabs button.on{background:var(--accent);color:var(--accent-fg);font-weight:500}
+#pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;min-height:0}
+.sec{padding:10px 12px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:0}
+.sec h3{margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sec h3 em{font-style:normal;text-transform:none;letter-spacing:0;color:var(--accent);margin-left:6px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.kv span:nth-child(odd){color:var(--muted)}
+.kv span:nth-child(even){font-family:var(--mono);text-align:right}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{text-align:left;padding:3px 7px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-weight:500}
+td.n,th.n{font-family:var(--mono);text-align:right}
+.note{color:var(--muted);font-size:11.5px;margin:6px 0 0}
+.note.w{color:var(--warn)}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11.5px;color:var(--muted)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.ramp{height:10px;border-radius:5px;margin:4px 0 2px}
+.rampl{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+textarea{width:100%;min-height:84px;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:6px 8px;font:12px/1.3 var(--mono);resize:vertical}
+.field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.field>label{color:var(--muted);font-size:12px}
+.rowb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.aln{font:11px/1.25 var(--mono);white-space:pre;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--paper);max-height:200px}
+.aln .id{color:var(--good)}.aln .sm{color:var(--warn)}
+.hits{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.hit{display:flex;gap:8px;align-items:center;font-size:12px}
+.hit span{font-family:var(--mono)}
+.pill{display:inline-block;padding:0 7px;border-radius:9px;background:var(--accent-soft);font-size:11.5px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;z-index:9}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:980px){body{padding-block:8px}#shell{height:auto}#main{grid-template-columns:minmax(0,1fr)}#left{grid-template-rows:auto 440px auto}#pane{max-height:none}}
+@media (max-width:700px){#sub{display:none}}
+</style>
+</head>
+<body>
+<div id="shell">
+  <header id="top">
+    <a class="brand" href="../" title="All tools" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 18c3-9 5 3 8-6s5 3 8-6"/><path d="M4 21l16-1" opacity=".5"/></svg><span data-brand="protein">CCX Protein Builder</span></a>
+    <span id="sub">View protein structure at every level, colour a surface by hydrophobicity or charge, and build a homology model.</span>
+    <button id="b-theme" class="btn" title="Switch light / dark">Theme</button>
+  </header>
+  <div id="main">
+    <section id="left">
+      <div id="ctl">
+        <div class="grp"><input type="text" id="pdbid" maxlength="4" placeholder="PDB ID" size="6" aria-label="PDB ID" style="text-transform:uppercase;width:76px"><button class="btn sm" id="b-fetch" title="Download an entry from RCSB (needs internet)">Fetch</button><button class="btn sm" id="b-open">Open file</button><button class="btn sm" id="b-ex">Example</button><input type="file" id="f-open" accept=".pdb,.ent,.txt" hidden></div>
+        <div class="grp"><label>Style</label><div class="seg" id="rep"><button data-v="cartoon" class="on">Cartoon</button><button data-v="trace">Backbone</button><button data-v="lines">Lines</button></div></div>
+        <div class="grp"><label for="col">Colour</label><select id="col"><option value="ss">Secondary structure</option><option value="chain">Chain</option><option value="rainbow">N to C rainbow</option><option value="hydro">Hydrophobicity</option><option value="charge">Residue charge</option><option value="bfac">B-factor</option></select></div>
+        <label class="chk"><input type="checkbox" id="lig" checked> Ligands</label>
+        <div class="tools"><button class="btn sm" id="b-spin">Spin</button><button class="btn sm" id="b-reset">Reset view</button><button class="btn sm" id="b-png">PNG</button></div>
+      </div>
+      <div id="vbox"><div id="v3"></div><div id="vinfo"></div>
+        <div id="vmsg"><div>Open a PDB file, fetch an entry by ID, or load the example to begin.</div><button class="btn pri" id="b-ex2">Load example (Abl kinase, 1IEP)</button></div>
+        <div id="vhint">Drag: rotate · Right-drag or Shift-drag: move · Wheel: zoom · Click: select a residue · Double-click: reset</div></div>
+      <div id="seqbox" hidden><div id="seqhead"><label>Chain <select id="chsel"></select></label><span class="key"><i style="background:var(--helix)"></i>helix <i style="background:var(--sheet)"></i>strand <i style="background:var(--muted)"></i>coil</span><button class="btn sm" id="b-fasta">Copy FASTA</button></div><div id="seq"></div></div>
+    </section>
+    <section id="right">
+      <div id="tabs" role="tablist"><button data-t="str" class="on">Structure</button><button data-t="surf">Surface</button><button data-t="hom">Homology</button></div>
+      <div id="pane">
+        <div id="p-str"></div>
+        <div id="p-surf" hidden>
+          <div class="sec"><h3>Molecular surface</h3>
+            <div class="rowb"><label class="chk"><input type="checkbox" id="s-on"> Show surface</label></div>
+            <div class="rowb"><div class="seg" id="s-mode"><button data-v="hydro" class="on">Hydrophobicity</button><button data-v="elec">Electrostatics</button><button data-v="plain">Plain</button></div></div>
+            <div class="rowb"><label class="grp">Opacity <input type="range" id="s-op" min="20" max="100" value="90"></label></div>
+            <div class="rowb"><label class="grp">pH <input type="range" id="s-ph" min="3" max="11" step="0.1" value="7.4"> <span id="s-phv" style="font-family:var(--mono)">7.4</span></label></div>
+            <div class="rowb"><label class="chk"><input type="checkbox" id="s-lig"> Include ligands in the surface</label></div>
+            <div class="rowb"><button class="btn sm" id="s-calc">Recompute</button><span id="s-stat" style="color:var(--muted);font-size:12px"></span></div>
+            <div id="s-legend"></div>
+            <p class="note">Hydrophobicity is the Kyte-Doolittle value of the residues around each surface point (orange is hydrophobic, blue is polar). Electrostatics is a screened Coulomb sum over the formal charges of Lys, Arg, Asp, Glu, His and the chain ends (0.15 M salt, dielectric 20, red is negative and blue is positive). It is a quick qualitative map, not a Poisson-Boltzmann calculation; use APBS or PDB2PQR for quantitative potentials. The surface is a smooth Gaussian approximation of the molecular surface.</p>
+          </div>
+        </div>
+        <div id="p-hom" hidden>
+          <div class="sec"><h3>1 · Template</h3>
+            <div class="field"><label for="h-chain">Chain of the loaded structure used as the template</label><select id="h-chain"></select></div>
+            <div class="note" id="h-tinfo">Load a structure first.</div>
+          </div>
+          <div class="sec"><h3>2 · Target sequence</h3>
+            <div class="field"><textarea id="h-seq" spellcheck="false" placeholder="Paste the sequence to model (FASTA or one-letter codes)"></textarea></div>
+            <div class="rowb"><button class="btn sm" id="h-demo" title="Makes a divergent copy of the template sequence: about 30% substitutions, one deletion and one insertion">Make demo target</button><button class="btn sm" id="h-find" title="Searches RCSB by sequence (needs internet)">Find templates (RCSB)</button></div>
+            <div id="h-hits" class="hits"></div>
+          </div>
+          <div class="sec"><h3>3 · Align and build</h3>
+            <div class="rowb"><button class="btn pri" id="h-build">Align and build model</button><label class="chk"><input type="checkbox" id="h-lig" checked> Keep ligands</label></div>
+            <div id="h-out"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" hidden></div>
+<script src="pdb.js?v=0.6.2"></script>
+<script src="align.js?v=0.6.2"></script>
+<script src="homology.js?v=0.6.2"></script>
+<script src="surface.js?v=0.6.2"></script>
+<script src="cartoon.js?v=0.6.2"></script>
+<script src="viewer.js?v=0.6.2"></script>
+<script src="app.js?v=0.6.2"></script>
+<script src="../shared/nav.js?v=0.6.2"></script>
+</body>
+</html>

@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform">CompChemX</title>
-<link rel="icon" href="shared/favicon.svg?v=0.6.1" type="image/svg+xml">
+<link rel="icon" href="shared/favicon.svg?v=0.6.2" type="image/svg+xml">
 <meta name="description" content="CompChemX: browser-based tools for drawing molecules and docking them to proteins. Everything runs locally in your browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="shared/theme.js?v=0.6.1"></script>
-<script src="shared/brand.js?v=0.6.1"></script>
-<script src="shared/versions.js?v=0.6.1"></script>
+<script src="shared/theme.js?v=0.6.2"></script>
+<script src="shared/brand.js?v=0.6.2"></script>
+<script src="shared/versions.js?v=0.6.2"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -89,7 +89,8 @@ const TOOLS = [
     text: 'A 2D chemical structure editor. Draw rings, chains, charges and stereochemistry, get IUPAC names offline, copy or paste SMILES and see the structure in 3D.' },
   { group: 'comp', name: cpName('dock'), href: 'dock/', icon: 'dock', tag: 'Build and dock',
     text: 'Convert a drawing to 3D, minimise its energy, define a binding pocket on a PDB structure and dock it. Poses, images, drug-likeness and kcal/mol or kJ/mol.' },
-  { group: 'comp', name: cpName('md'), icon: 'md', tag: '', text: '' },
+  { group: 'comp', name: cpName('protein'), href: 'protein/', icon: 'protein', tag: 'Proteins and homology', status: 'Beta',
+    text: 'Open a protein from a PDB file or ID and see its primary, secondary and tertiary structure, a surface coloured by hydrophobicity or charge, and build a homology model from a template.' },
   { group: 'nmr', name: cpName('nmr'), href: 'nmr/', icon: 'nmr', tag: 'Predict spectra',
     text: 'Draw a molecule and see its predicted 1H and 13C NMR spectrum: shifts, multiplets, integrals and DEPT-135, at the field strength you choose.' },
   { group: 'nmr', name: cpName('nmrread'), href: 'nmrread/', icon: 'nmrread', tag: 'Read FIDs', status: 'Beta',
@@ -102,7 +103,7 @@ const ICONS = {
   nmr: '<path d="M2 18h3l2-1 2 1 2-12 2 14 2-9 1.5 7H22"/>',
   nmrread: '<path d="M3 20h18"/><path d="M5 20c0-6 1-9 2-9s1 5 2 5 1-12 3-12 1 14 3 14 1-6 2-6 1 3 1 8"/>',
   shape: '<path d="M12 3l8 5v8l-8 5-8-5V8z"/><path d="M12 3v18M4 8l16 8M20 8L4 16"/>',
-  md: '<circle cx="6" cy="7" r="2.2"/><circle cx="17" cy="6" r="2.2"/><circle cx="12" cy="17" r="2.2"/><path d="M8 7.5l7-1M7 9l4 6.5M16 8l-3 7.5"/>',
+  protein: '<path d="M4 17c2-8 4 2 6-5s4 2 6-5"/><path d="M4 21c3-3 6-1 9-4s4-1 7-5" opacity=".55"/><circle cx="19" cy="6" r="1.6"/>',
   dock: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/><circle cx="12" cy="12" r="2.6"/>'
 };
 const groups = document.getElementById('groups');

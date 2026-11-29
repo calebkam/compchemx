@@ -27,9 +27,10 @@ function fit() {
 }
 const geo = () => { const w = cv.clientWidth, h = cv.clientHeight; return { w, h, x0: PAD.l, x1: w - PAD.r, y0: PAD.t, y1: h - PAD.b }; };
 const px = (v, g) => g.x1 - (v - Q.view.x[0]) / (Q.view.x[1] - Q.view.x[0]) * (g.x1 - g.x0);
-const py = (v, g) => g.y1 - (v - Q.view.y[0]) / (Q.view.y[1] - Q.view.y[0]) * (g.y1 - g.y0);
+/* the vertical axis starts at the top with its lowest ppm and rises downward */
+const py = (v, g) => g.y0 + (v - Q.view.y[0]) / (Q.view.y[1] - Q.view.y[0]) * (g.y1 - g.y0);
 const vx = (x, g) => Q.view.x[0] + (g.x1 - x) / (g.x1 - g.x0) * (Q.view.x[1] - Q.view.x[0]);
-const vy = (y, g) => Q.view.y[0] + (g.y1 - y) / (g.y1 - g.y0) * (Q.view.y[1] - Q.view.y[0]);
+const vy = (y, g) => Q.view.y[0] + (y - g.y0) / (g.y1 - g.y0) * (Q.view.y[1] - Q.view.y[0]);
 
 /* half-extent in ppm of a signal's multiplet along 1H, plus the line width */
 function hHalf(id) { const sg = hSigs().find(q => q.id === id), lw = Math.max(S.lw, 0.8) / S.mhz; if (!sg || !sg.lines || !sg.lines.length) return lw; return Math.max(lw, (sg.lines[sg.lines.length - 1].d - sg.lines[0].d) / 2 / S.mhz + lw); }

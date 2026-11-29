@@ -129,7 +129,7 @@
     const top0 = (o.title ? fs * 2.2 : fs * 0.8) + (o.info ? fs * 1.3 : 0);
     const bottom = fs * 3.4, right = fs * 4.9, projT = projOn ? Math.min(H * 0.14, fs * 9) : 0, projL = projOn ? Math.min(W * 0.08, fs * 9) : 0;
     const xl = fs * 1.2 + projL + (projOn ? fs * 0.4 : 0), xr = W - right, yt = top0 + projT + (projOn ? fs * 0.4 : 0), yb = H - bottom;
-    const X = p => xl + (hi2 - p) / (hi2 - lo2) * (xr - xl), Y = p => yt + (hi1 - p) / (hi1 - lo1) * (yb - yt);
+    const X = p => xl + (hi2 - p) / (hi2 - lo2) * (xr - xl), Y = p => yt + (p - lo1) / (hi1 - lo1) * (yb - yt); /* F1 runs from the lowest ppm at the top to the highest at the bottom */
     const seg = contourSegs(v, X, Y, Math.max(40, Math.floor(xr - xl)), Math.max(40, Math.floor(yb - yt)));
     const cpos = o.exportMode ? o.col : css('--accent'), cneg = o.exportMode ? NEG : css('--danger');
     if (seg.pos.length) prims.push({ t: 'segs', segs: seg.pos, lw: lw * 0.8, c: cpos });
@@ -217,7 +217,7 @@
 
   /* ---------- interaction ---------- */
   const q = e => { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const ppmAt = (x, y) => [lay.hi2 - (x - lay.xl) / (lay.xr - lay.xl) * (lay.hi2 - lay.lo2), lay.hi1 - (y - lay.yt) / (lay.yb - lay.yt) * (lay.hi1 - lay.lo1)];
+  const ppmAt = (x, y) => [lay.hi2 - (x - lay.xl) / (lay.xr - lay.xl) * (lay.hi2 - lay.lo2), lay.lo1 + (y - lay.yt) / (lay.yb - lay.yt) * (lay.hi1 - lay.lo1)];
   function box(x0, y0, x1, y1) {
     if (!sel) { sel = document.createElement('div'); sel.style.cssText = 'position:absolute;pointer-events:none;border:1px solid var(--accent);background:var(--accent-soft)'; stage.appendChild(sel); }
     sel.style.left = Math.min(x0, x1) + 'px'; sel.style.top = Math.min(y0, y1) + 'px'; sel.style.width = Math.abs(x1 - x0) + 'px'; sel.style.height = Math.abs(y1 - y0) + 'px'; sel.hidden = false;
