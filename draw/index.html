@@ -1717,7 +1717,7 @@ $('#b-undo').onclick=undo;$('#b-redo').onclick=redo;
 const disarm=()=>{clearTimeout(armT);armT=null;cb.classList.remove('armed');cb.textContent=L0;cb.style.minWidth=''};
 cb.onclick=()=>{
   if(!Object.keys(S.o).length){disarm();flashHint('The page is already empty.');return}
-  if(armT===null){cb.style.minWidth=cb.offsetWidth+'px';cb.classList.add('armed');cb.textContent='Click again';flashHint('Click Clear all again to erase everything on this page. You can undo this with Undo.');armT=setTimeout(disarm,4000);return}
+  if(armT===null){cb.style.minWidth=cb.offsetWidth+'px';cb.classList.add('armed');cb.textContent='Confirm?';flashHint('Click Confirm? to erase everything on this page. You can undo this with Undo.');armT=setTimeout(disarm,4000);return}
   disarm();sel=new Set();S.o={};D=null;G=null;touch();commit();flashHint('Page cleared. Undo brings it back.')};
 cb.onblur=disarm;cb.onmouseleave=()=>{if(armT!==null){clearTimeout(armT);armT=setTimeout(disarm,1500)}};}
 $('#b-zin').onclick=()=>zoomAt(...stageC(),1.25);$('#b-zout').onclick=()=>zoomAt(...stageC(),0.8);
