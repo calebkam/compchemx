@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="draw">CCX Draw</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.7.1" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.7.1a" type="image/svg+xml">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.7.1"></script>
-<script src="../shared/brand.js?v=0.7.1"></script>
-<script src="../shared/versions.js?v=0.7.1"></script>
+<script src="../shared/theme.js?v=0.7.1a"></script>
+<script src="../shared/brand.js?v=0.7.1a"></script>
+<script src="../shared/versions.js?v=0.7.1a"></script>
 <script src="../shared/vendor/three.min.js"></script>
-<script src="../dock/chem.js?v=0.7.1"></script>
+<script src="../dock/chem.js?v=0.7.1a"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -162,6 +162,10 @@ details dt{font-family:var(--mono);color:var(--fg)}details dd{margin:0}
         <button class="btn" id="a-dup" title="Duplicate (Ctrl+D)">Duplicate</button><button class="btn" id="a-del" title="Delete">Delete</button>
       </div>
       <div id="insp"></div>
+    </section>
+    <section class="card"><h3>Substituent</h3>
+      <div class="row"><select id="t-lab" class="btn" aria-label="Group to attach"><option>R</option><option>R&#8321;</option><option>R&#8322;</option><option>R&#8323;</option><option>Ar</option><option>X</option><option>Y</option></select><button class="btn pri" id="t-go" title="Attach the group to the selected ring or atoms">Tag with -R</button></div>
+      <p class="note" style="margin:6px 0 0">Select a ring and this adds one group on its outside (at the top atom). Select single atoms and each gets one. Press again to add another.</p>
     </section>
     <section class="card"><h3>Arrange</h3>
       <div class="acts" id="arr">
@@ -2208,6 +2212,26 @@ function moveItem(it,dx,dy){
     if(p.t==='a'||p.t==='x'||p.t==='k'){p.x+=dx;p.y+=dy}
     else if(p.t==='r'){p.p0.x+=dx;p.p0.y+=dy;p.p1.x+=dx;p.p1.y+=dy;if(p.c){p.c.x+=dx;p.c.y+=dy}}}}
 function arrowLen(o){const own=Math.abs(o.p1.x-o.p0.x),fs=Math.round(FS*0.74),w=Math.max(...(o.label||'').split('|').concat((o.label2||'').split('|')).map(l=>tw(l,false,fs)),0);return Math.min(420,Math.max(ARROW_MIN,w+30,own))}
+/* tag a ring (or atoms) with a group such as -R: attached on the outside, pointing away from the neighbours */
+function tagGroup(label){
+  const A=[...sel].map(id=>S.o[id]).filter(o=>o&&o.t==='a'&&!o.custom);
+  if(!A.length){flashHint('Select a ring or some atoms first, then tag them.');return}
+  const ids=new Set(A.map(a=>a.id)),inRing=A.length>=3&&A.every(a=>nbrs(a).filter(n=>ids.has(n.n.id)).length>=2);
+  let targets=A;
+  if(inRing){targets=[A.slice().sort((p,q)=>p.y-q.y||q.x-p.x)[0]]}
+  const bs=vals().filter(o=>o.t==='b').map(b=>{const a=S.o[b.a],c=S.o[b.b];return Math.hypot(a.x-c.x,a.y-c.y)}),bl=bs.length?bs.reduce((x,y)=>x+y,0)/bs.length:40;
+  let made=0,full=0;const added=[];
+  for(const a of targets){
+    const nb=nbrs(a);if(nb.length>=(a.el==='C'?4:3)){full++;continue}
+    let vx=0,vy=0;for(const n of nb){const dx=n.n.x-a.x,dy=n.n.y-a.y,d=Math.hypot(dx,dy)||1;vx-=dx/d;vy-=dy/d}
+    if(Math.hypot(vx,vy)<0.2){const k=nb.length?nb[0].n:null;const ang=k?angOf(a,k)+PI:-PI/2;vx=Math.cos(ang);vy=Math.sin(ang)}
+    const d=Math.hypot(vx,vy);vx/=d;vy/=d;
+    const g=addAtom(a.x+vx*bl,a.y+vy*bl,label,{custom:true,show:true});addBond(a.id,g.id);added.push(g.id);made++}
+  ADJ=null;
+  if(!made){flashHint(full?'Those atoms have no free position for a group.':'Nothing to tag.');return}
+  commit();flashHint('Added '+made+' '+label+(made>1?' groups.':' group.')+(full?' '+full+' atom'+(full>1?'s':'')+' had no free position.':''))}
+$('#t-lab').onchange=e=>{$('#t-go').textContent='Tag with -'+e.target.value};
+$('#t-go').onclick=()=>tagGroup($('#t-lab').value);
 function lineUp(){
   const scope=sel.size>=2?new Set(sel):null,items=arrangeItems(scope);
   if(items.length<2){flashHint('Nothing to line up yet. Draw structures, arrows and plus signs, or select the ones you want.');return}
@@ -2257,6 +2281,6 @@ $('#al-line').onclick=lineUp;
   window.addEventListener('resize',schedule);
 })();
 </script>
-<script src="../shared/nav.js?v=0.7.1"></script>
+<script src="../shared/nav.js?v=0.7.1a"></script>
 </body>
 </html>
