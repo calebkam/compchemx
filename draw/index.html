@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="draw">CCX Draw</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.7.0" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.7.1" type="image/svg+xml">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.7.0"></script>
-<script src="../shared/brand.js?v=0.7.0"></script>
-<script src="../shared/versions.js?v=0.7.0"></script>
+<script src="../shared/theme.js?v=0.7.1"></script>
+<script src="../shared/brand.js?v=0.7.1"></script>
+<script src="../shared/versions.js?v=0.7.1"></script>
 <script src="../shared/vendor/three.min.js"></script>
-<script src="../dock/chem.js?v=0.7.0"></script>
+<script src="../dock/chem.js?v=0.7.1"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -2176,7 +2176,7 @@ function detachLoose(){const mv=movables(sel).at;
   for(const id of sel){const o=S.o[id];if(!o||o.t!=='r'||!(o.as||o.at))continue;if([...need(o.as),...need(o.at)].some(i=>!mv.has(i))){o.as=null;o.at=null}}}
 
 /* ---------- arrange: align, distribute, line up reactions ---------- */
-const GAP_OBJ=26,GAP_SIGN=14,ARROW_MIN=100;
+const GAP_OBJ=36,GAP_SIGN=22,ARROW_MIN=120;
 const isSignItem=i=>i.k==='arrow'||i.k==='plus';
 function arrangeItems(scope){
   const inScope=o=>!scope||scope.has(o.id);
@@ -2207,7 +2207,7 @@ function moveItem(it,dx,dy){
   for(const p of it.parts){
     if(p.t==='a'||p.t==='x'||p.t==='k'){p.x+=dx;p.y+=dy}
     else if(p.t==='r'){p.p0.x+=dx;p.p0.y+=dy;p.p1.x+=dx;p.p1.y+=dy;if(p.c){p.c.x+=dx;p.c.y+=dy}}}}
-function arrowLen(o){const fs=Math.round(FS*0.74),w=Math.max(...(o.label||'').split('|').concat((o.label2||'').split('|')).map(l=>tw(l,false,fs)),0);return Math.min(420,Math.max(ARROW_MIN,w+30))}
+function arrowLen(o){const own=Math.abs(o.p1.x-o.p0.x),fs=Math.round(FS*0.74),w=Math.max(...(o.label||'').split('|').concat((o.label2||'').split('|')).map(l=>tw(l,false,fs)),0);return Math.min(420,Math.max(ARROW_MIN,w+30,own))}
 function lineUp(){
   const scope=sel.size>=2?new Set(sel):null,items=arrangeItems(scope);
   if(items.length<2){flashHint('Nothing to line up yet. Draw structures, arrows and plus signs, or select the ones you want.');return}
@@ -2216,8 +2216,10 @@ function lineUp(){
   items.forEach(it=>{const r=rows[rows.length-1];if(r&&it.span[0]<=r.y1){r.items.push(it);r.y1=Math.max(r.y1,it.span[1])}else rows.push({items:[it],y1:it.span[1]})});
   rows.forEach(r=>{const its=r.items.sort((a,b)=>a.cx-b.cx),body=its.filter(i=>!isSignItem(i)),ref=body.length?body:its;
     const cy=ref.reduce((s,i)=>s+i.cy,0)/ref.length;let x=Math.min(...its.map(i=>i.box.x0));
+    /* never squeeze: spacing is the default or the widest gap already there, whichever is larger, and the same all along the row */
+    let gObj=GAP_OBJ,gSign=GAP_SIGN;its.forEach((it,i)=>{if(i>0){const g=it.box.x0-its[i-1].box.x1;if(isSignItem(its[i-1])||isSignItem(it))gSign=Math.max(gSign,Math.min(g,GAP_SIGN*3));else gObj=Math.max(gObj,Math.min(g,GAP_OBJ*3))}});
     its.forEach((it,i)=>{
-      if(i>0)x+=(isSignItem(its[i-1])||isSignItem(it))?GAP_SIGN:GAP_OBJ;
+      if(i>0)x+=(isSignItem(its[i-1])||isSignItem(it))?gSign:gObj;
       if(it.k==='arrow'){const o=it.o,len=arrowLen(o),dir=o.p1.x>=o.p0.x?1:-1,a=dir>0?x:x+len,b=dir>0?x+len:x;
         o.p0={x:a,y:cy};o.p1={x:b,y:cy};o.c={x:(a+b)/2,y:cy};x+=len}
       else{moveItem(it,x-it.box.x0,cy-it.cy);x+=it.box.x1-it.box.x0}})});
@@ -2255,6 +2257,6 @@ $('#al-line').onclick=lineUp;
   window.addEventListener('resize',schedule);
 })();
 </script>
-<script src="../shared/nav.js?v=0.7.0"></script>
+<script src="../shared/nav.js?v=0.7.1"></script>
 </body>
 </html>

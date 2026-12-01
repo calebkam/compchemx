@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.7.0" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.7.1" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.7.0"></script>
-<script src="../shared/brand.js?v=0.7.0"></script>
-<script src="../shared/versions.js?v=0.7.0"></script>
+<script src="../shared/theme.js?v=0.7.1"></script>
+<script src="../shared/brand.js?v=0.7.1"></script>
+<script src="../shared/versions.js?v=0.7.1"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,6 +88,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
+    ["0.7.1", "2026-12-02", ["Draw: Line up reaction no longer squeezes a reaction. Spacing is the default or the widest gap already there, whichever is larger, and arrows keep their length.",
+      "Print: in the print preview, dragging now turns the model on the plate's vertical axis (a turntable), so the plate stays level; pan with shift, ctrl or right-drag."]],
     ["0.7.0", "2026-12-01", ["New tool, CCX Print (Beta), in a new home-page category, 3D Printing: makes a 3D-printable ball-and-stick model of a bound ligand. The category is set up so other tools can be moved in later.",
       "Print: open a PDB by ID or file (or an SDF, MOL2, XYZ, or a docked pose sent from Dock) and the ligand is lifted out with its coordinates untouched. Bonds come from CONECT records, or from distances when there are none. Additives such as sulfate and glycerol are listed last.",
       "Print: the bound pose is shown in angstroms with the cartoon and the pocket residues within a chosen distance. The model keeps that pose: only a uniform scale, a shift and (if you ask for it) a rigid rotation are applied. The 4x4 pose matrix can be exported.",
