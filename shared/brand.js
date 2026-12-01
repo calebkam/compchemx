@@ -5,7 +5,7 @@
    Pages show these names through data-brand attributes (filled in when the page loads) and through window.cpName(). */
 window.CP_BRAND = {
   platform: 'CompChemX',
-  tools: { draw: 'Draw', dock: 'Dock', nmr: 'NMR Sim', nmrread: 'NMR Read', protein: 'Protein', shape: 'Shape' }
+  tools: { draw: 'Draw', dock: 'Dock', nmr: 'NMR Sim', nmrread: 'NMR Read', protein: 'Protein', shape: 'Shape', print: 'Print' }
 };
 /* cpName('site') -> platform name; cpName('draw') -> "CCX Draw"; cpName('dock') -> "CCX Dock" */
 window.cpName = function (id) {

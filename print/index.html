@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title data-brand="print">CCX Print</title>
+<link rel="icon" href="../shared/favicon.svg?v=0.7.0" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="../shared/theme.js?v=0.7.0"></script>
+<script src="../shared/brand.js?v=0.7.0"></script>
+<script src="../shared/versions.js?v=0.7.0"></script>
+<script src="../shared/vendor/three.min.js"></script>
+<style>
+:root{
+  --bg:#1A1918; --panel:#232220; --line:#3A3835; --fg:#ECE8E1; --muted:#9A958B;
+  --accent:#D97757; --accent-soft:rgba(217,119,87,.16); --accent-fg:#1F0E07; --paper:#2B2926;
+  --stage:#151413; --warn:#E6A33D; --danger:#F27C71; --good:#6CCB8A;
+  --g-ex:#6CCB8A; --g-good:#E8D44D; --g-fair:#F0993E; --g-poor:#F27C71;
+  --ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#F0EEE6; --panel:#FAF9F5; --line:#DDD9CC; --fg:#1F1E1D; --muted:#6B665C;
+  --accent:#C15F3C; --accent-soft:rgba(193,95,60,.12); --accent-fg:#FFFFFF; --paper:#FFFFFF;
+  --stage:#FFFFFF; --warn:#B26A00; --danger:#B83227; --good:#1F7A3D;
+  --g-ex:#1F7A3D; --g-good:#8A7300; --g-fair:#B26A00; --g-poor:#B83227;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 var(--ui);padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#shell{height:100%;min-height:660px;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.brand svg{width:22px;height:22px;color:var(--accent)}
+#sub{flex:1;min-width:0;color:var(--muted);font-size:12px}
+.btn{height:30px;padding:0 11px;border:1px solid var(--line);background:var(--paper);border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.sm{height:26px;padding:0 8px;font-size:12px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}
+.btn:disabled{opacity:.5;cursor:default}
+#main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:10px;min-height:0}
+#left{display:grid;grid-template-rows:auto minmax(260px,1fr);gap:10px;min-height:0;min-width:0}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.grp{display:flex;align-items:center;gap:6px}
+.grp label{color:var(--muted);font-size:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{height:28px;border:0;border-right:1px solid var(--line);background:var(--paper);padding:0 10px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:var(--accent-fg);font-weight:500}
+select,input[type=text],input[type=number]{height:28px;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:0 6px}
+input[type=number]{width:72px}
+input[type=range]{accent-color:var(--accent);width:100%}
+.chk{display:inline-flex;align-items:center;gap:6px}
+.chk input{accent-color:var(--accent)}
+#vbox{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--stage);min-height:260px}
+#v3{position:absolute;inset:0}
+#vmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);padding:20px;background:var(--stage);overflow:auto;z-index:3}
+.entry{width:min(560px,100%);display:flex;flex-direction:column;gap:8px}
+.entry h2{margin:0;color:var(--fg);font-size:17px}
+.entry .row{display:flex;gap:6px}
+.entry .row input{flex:1;min-width:0}
+ol.how{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:12px}
+textarea.paste{min-height:84px;width:100%;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:6px;font:11.5px var(--mono);resize:vertical}
+#vinfo{position:absolute;left:10px;top:8px;right:10px;font-size:12px;pointer-events:none;text-shadow:0 0 4px var(--stage),0 0 4px var(--stage)}
+#vinfo b{font-weight:600}
+#vhint{position:absolute;left:10px;right:10px;bottom:4px;color:var(--muted);font-size:11px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#side{display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0;min-width:0}
+#tabs{display:flex;border-bottom:1px solid var(--line)}
+#tabs button{flex:1;height:34px;border:0;background:none;border-bottom:2px solid transparent;color:var(--muted)}
+#tabs button.on{color:var(--fg);border-bottom-color:var(--accent);font-weight:500}
+.pane{padding:10px;overflow:auto;min-height:0}
+.pane h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.pane h4:first-child{margin-top:0}
+.f{display:grid;grid-template-columns:104px minmax(0,1fr);gap:6px 8px;align-items:center;margin:4px 0}
+.f>label{color:var(--muted);font-size:12px}
+.f .v{display:flex;gap:6px;align-items:center;min-width:0}
+.f .v span{white-space:nowrap}
+.note{color:var(--muted);font-size:12px;margin:4px 0}
+.lig{display:flex;flex-direction:column;gap:5px}
+.lig button{text-align:left;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:6px 9px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.lig button.on{border-color:var(--accent);background:var(--accent-soft)}
+.lig small{color:var(--muted)}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--paper);margin:6px 0;font-size:12.5px}
+.card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}.card dt{color:var(--muted)}.card dd{margin:0;font-family:var(--mono);font-size:12px;text-align:right}
+.grade{--gc:var(--g-poor);border-left:6px solid var(--gc);background:color-mix(in srgb,var(--gc) 14%,transparent);padding:10px 12px;border-radius:10px;margin:0 0 8px}.grade b{display:block;font-size:17px;color:var(--gc);margin-bottom:2px}.grade span{font-size:12.5px}
+.g-excellent{--gc:var(--g-ex)}.g-good{--gc:var(--g-good)}.g-fair{--gc:var(--g-fair)}.g-poor{--gc:var(--g-poor)}
+.chk-i{display:grid;grid-template-columns:18px 1fr;gap:2px 8px;padding:6px 0;border-top:1px solid var(--line)}
+.chk-i:first-child{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:3px;background:var(--g-ex)}
+.dot.warn{background:var(--g-fair)}.dot.fail{background:var(--g-poor)}
+.chk-i b{font-weight:600}.chk-i p{margin:1px 0 0;color:var(--muted);font-size:12px;grid-column:2}
+.chk-i .fix{grid-column:2;justify-self:start;margin-top:3px}
+.xrow{display:flex;flex-direction:column;gap:6px}
+.xrow .btn{justify-content:flex-start;height:34px}
+.xrow small{color:var(--muted);margin-left:auto;font-size:11px}
+.key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:8px 14px;z-index:9}
+.busy{position:absolute;right:10px;top:8px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:12px;z-index:2}
+@media(max-width:900px){#main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(380px,60vh) auto}#shell{height:auto}}
+</style>
+</head>
+<body>
+<div id="shell">
+  <header id="top">
+    <a class="brand" href="../" title="All tools" style="color:inherit;text-decoration:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="16" r="3"/><circle cx="17" cy="16" r="3"/><circle cx="12" cy="6.5" r="3"/><path d="M9 8.5l-1.2 4.8M15 8.5l1.2 4.8M10 16h4" opacity=".6"/></svg><span data-brand="print">CCX Print</span></a>
+    <span id="sub">Take a ligand out of a PDB or docking result in its bound pose and turn it into a printable ball-and-stick model, to scale.</span>
+    <button id="b-theme" class="btn" title="Switch light / dark">Theme</button>
+  </header>
+  <div id="main">
+    <section id="left">
+      <div id="ctl">
+        <div class="grp"><div class="seg" id="mode"><button data-m="pose" class="on">Bound pose</button><button data-m="print">Print preview</button></div></div>
+        <div class="grp" id="g-ctx"><label class="chk"><input type="checkbox" id="c-prot" checked> Protein</label></div>
+        <div class="grp"><div class="seg" id="views"><button data-v="front">Front</button><button data-v="top">Top</button><button data-v="side">Side</button><button data-v="iso">3D</button></div></div>
+        <label class="chk"><input type="checkbox" id="c-spin"> Spin</label>
+        <label class="chk"><input type="checkbox" id="c-num"> Atom numbers</label>
+        <div class="grp" style="margin-left:auto"><button class="btn sm" id="b-new">Open another</button><button class="btn sm" id="b-png">Save image</button></div>
+      </div>
+      <div id="vbox">
+        <div id="v3"></div>
+        <div id="vinfo"></div>
+        <div class="busy" id="busy" hidden>Building mesh...</div>
+        <div id="vhint">Drag to rotate · shift, ctrl or right-drag to pan · scroll to zoom · double-click to reset</div>
+        <div id="vmsg">
+          <div class="entry">
+            <h2>Print a bound ligand</h2>
+            <div class="row"><input type="text" id="e-id" placeholder="PDB ID, e.g. 1IEP" maxlength="4" autocomplete="off" spellcheck="false"><button class="btn pri" id="e-fetch">Fetch PDB ID</button></div>
+            <div class="row"><button class="btn" id="e-open">Open a file</button><button class="btn" id="e-ex">Try the example (imatinib in Abl kinase)</button></div>
+            <textarea class="paste" id="e-paste" placeholder="...or paste PDB, SDF, MOL2 or XYZ text here" spellcheck="false"></textarea>
+            <div class="row"><button class="btn" id="e-load">Use pasted text</button></div>
+            <ol class="how"><li>Open a PDB (or a Dock result). The ligand is lifted out with its coordinates untouched.</li><li>Pick the scale (mm per angstrom) and ball size. Orientation stays as in the file unless you ask for the best way up.</li><li>Check printability, then export an STL.</li></ol>
+          </div>
+        </div>
+        <input type="file" id="file" hidden accept=".pdb,.ent,.pdbqt,.sdf,.mol,.mol2,.xyz,.txt">
+      </div>
+    </section>
+    <aside id="side">
+      <nav id="tabs"><button data-t="lig" class="on">Ligand</button><button data-t="mod">Model</button><button data-t="chk">Print check</button><button data-t="exp">Export</button></nav>
+      <div class="pane" id="p-lig">
+        <h4>Ligands found</h4><div class="lig" id="liglist"></div><p class="note" id="ligno"></p>
+        <h4>In the pose view</h4>
+        <div class="f"><label>Hydrogens</label><div class="v"><label class="chk"><input type="checkbox" id="o-h"> show and print</label></div></div>
+        <div class="f"><label>Pocket shell</label><div class="v"><input type="range" id="o-pocket" min="3" max="8" step="0.5" value="5"><span id="o-pocket-v">5 Å</span></div></div>
+        <div class="f"><label>Cartoon</label><div class="v"><label class="chk"><input type="checkbox" id="o-cart" checked> show backbone</label></div></div>
+        <div class="card" id="liginfo"></div>
+      </div>
+      <div class="pane" id="p-mod" hidden>
+        <h4>Build style</h4>
+        <div class="f"><label>Model</label><div class="v"><div class="seg" id="o-style"><button data-st="single" class="on">Single piece</button><button data-st="kit">Kit of parts</button></div></div></div>
+        <p class="note" id="stylenote">One solid model of the ligand, ready to print as it is.</p>
+        <h4>Scale</h4>
+        <div class="f"><label>mm per Å</label><div class="v"><input type="range" id="o-scale" min="1" max="30" step="0.1" value="10"><input type="number" id="o-scale-n" min="0.5" max="60" step="0.1" value="10"></div></div>
+        <div class="f"><label>Presets</label><div class="v"><div class="seg" id="presets"><button data-s="5">Small 5</button><button data-s="8">8</button><button data-s="10">Desk 10</button><button data-s="15">Large 15</button></div></div></div>
+        <div class="f"><label>Fit longest side</label><div class="v"><input type="number" id="o-fit" min="10" max="400" step="5" placeholder="mm"><button class="btn sm" id="b-fit">Fit</button></div></div>
+        <p class="note" id="scalenote"></p>
+        <h4>Atoms and bonds</h4>
+        <div class="f"><label>Ball size</label><div class="v"><input type="range" id="o-ball" min="15" max="50" step="1" value="30"><span id="o-ball-v">30%</span></div></div>
+        <p class="note">Share of each atom's van der Waals radius. Larger balls are stronger but hide the sticks.</p>
+        <div class="f"><label>Stick width</label><div class="v"><label class="chk"><input type="checkbox" id="o-sauto" checked> auto</label><input type="number" id="o-stick" min="0.5" max="10" step="0.1" value="2" disabled><span>mm</span></div></div>
+        <h4>Colours</h4>
+        <div class="f"><label>Scheme</label><div class="v"><select id="o-scheme" style="width:100%"></select><input type="color" id="o-single" value="#9a9a9a" hidden title="Colour for everything"></div></div>
+        <div class="f"><label>Sticks</label><div class="v"><select id="o-stickcol" style="width:100%"><option value="atoms">Match the two atoms</option><option value="d8d8d8">Light grey</option><option value="f4f4f4">White</option><option value="2a2a2a">Black</option><option value="custom">One colour...</option></select><input type="color" id="o-stickpick" value="#d8d8d8" hidden></div></div>
+        <div class="f"><label>Per element</label><div class="v" id="elcols" style="flex-wrap:wrap"></div></div>
+        <p class="note">Pick any element's colour to override the scheme. Colours go into the PLY and 3MF files so a multi-colour printer can use them. A single-colour printer ignores them.</p>
+        <div class="card" id="modinfo"></div>
+      </div>
+      <div class="pane" id="p-chk" hidden>
+        <div class="f"><label>Printer</label><div class="v"><select id="o-prof" style="width:100%"></select></div></div>
+        <div id="g-single">
+        <div class="f"><label>Orientation</label><div class="v"><div class="seg" id="o-orient"><button data-o="pose" class="on">As posed</button><button data-o="auto">Best for printing</button></div></div></div>
+        <div class="f"><label>Supports</label><div class="v"><label class="chk"><input type="checkbox" id="o-sup" checked> break-away pillars</label></div></div>
+        <div class="f"><label>Base</label><div class="v"><label class="chk"><input type="checkbox" id="o-flat" checked> flat bottom</label><label class="chk"><input type="checkbox" id="o-plate"> base plate</label></div></div>
+        <div class="f"><label>Fragments</label><div class="v"><label class="chk"><input type="checkbox" id="o-bridge" checked> bridge separate pieces</label></div></div>
+        </div>
+        <div id="g-kit" hidden><div class="f"><label>Part layout</label><div class="v"><div class="seg" id="o-lay"><button data-l="assembled" class="on">As assembled</button><button data-l="packed">Packed</button></div></div></div><p class="note">As assembled spreads the parts out the way the molecule is built, so you can see which goes where. Packed saves space on the bed.</p><div class="f"><label>Fit gap</label><div class="v"><input type="number" id="o-clr" min="0" max="1" step="0.05" placeholder="auto"><span>mm each side</span></div></div><p class="note">Space between each peg and its socket. Use more if pegs are tight after printing, less if they fall out.</p></div>
+        <div class="f"><label>Mesh quality</label><div class="v"><select id="o-q"><option value="draft">Draft (fast)</option><option value="standard" selected>Standard</option><option value="fine">Fine (slow)</option></select></div></div>
+        <h4>Result</h4>
+        <div id="grade"></div><div id="checks"></div>
+        <div class="card" id="meshinfo" hidden></div>
+        <p class="key note">Atoms are coloured by element in the PLY; supports and any base plate are part of the same mesh and are cut away after printing.</p>
+      </div>
+      <div class="pane" id="p-exp" hidden>
+        <h4>Print files</h4>
+        <div class="xrow">
+          <button class="btn pri" id="x-stl">Download STL <small>millimetres</small></button>
+          <button class="btn" id="x-3mf">Download 3MF <small>millimetres, with colours</small></button>
+          <button class="btn" id="x-ply">Download colour PLY <small>colours by element</small></button>
+        </div>
+        <h4>Pose and report</h4>
+        <div class="xrow">
+          <button class="btn" id="x-pdb">Ligand PDB <small>original pose</small></button>
+          <button class="btn" id="x-sdf">Ligand SDF <small>original pose</small></button>
+          <button class="btn" id="x-json">Pose transform (JSON) <small>4×4 matrix</small></button>
+          <button class="btn" id="x-txt">Print report (text)</button>
+        </div>
+        <p class="note">The STL and 3MF are in millimetres and stand on the bed (z = 0). In kit mode the file holds every part laid out on one plate, and the 3MF keeps each part as its own object. 3MF carries the colours. The pose matrix maps the original angstrom coordinates onto the printed model, so the print can be lined up with the protein later.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+<div id="toast" hidden></div>
+<script src="../shared/fetchpdb.js?v=0.7.0"></script>
+<script src="../protein/pdb.js?v=0.7.0"></script>
+<script src="../protein/cartoon.js?v=0.7.0"></script>
+<script src="ligand.js?v=0.7.0"></script>
+<script src="model.js?v=0.7.0"></script>
+<script src="mesh.js?v=0.7.0"></script>
+<script src="viewer.js?v=0.7.0"></script>
+<script src="app.js?v=0.7.0"></script>
+<script src="../shared/nav.js?v=0.7.0"></script>
+</body>
+</html>

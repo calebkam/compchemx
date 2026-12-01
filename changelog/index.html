@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.6.3a" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.7.0" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.6.3a"></script>
-<script src="../shared/brand.js?v=0.6.3a"></script>
-<script src="../shared/versions.js?v=0.6.3a"></script>
+<script src="../shared/theme.js?v=0.7.0"></script>
+<script src="../shared/brand.js?v=0.7.0"></script>
+<script src="../shared/versions.js?v=0.7.0"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,7 +88,16 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
-    ["0.6.3a", "2026-11-30", ["CCX Draw (all tools): Clear all no longer opens a dialog. The first click changes the button to Confirm?, and a second click erases the page (Undo brings it back). The button resets after a few seconds if you do not click again."]],
+    ["0.7.0", "2026-12-01", ["New tool, CCX Print (Beta), in a new home-page category, 3D Printing: makes a 3D-printable ball-and-stick model of a bound ligand. The category is set up so other tools can be moved in later.",
+      "Print: open a PDB by ID or file (or an SDF, MOL2, XYZ, or a docked pose sent from Dock) and the ligand is lifted out with its coordinates untouched. Bonds come from CONECT records, or from distances when there are none. Additives such as sulfate and glycerol are listed last.",
+      "Print: the bound pose is shown in angstroms with the cartoon and the pocket residues within a chosen distance. The model keeps that pose: only a uniform scale, a shift and (if you ask for it) a rigid rotation are applied. The 4x4 pose matrix can be exported.",
+      "Print: scale is set in mm per angstrom (presets, a fit-to-size box, and the range that works for the chosen printer). Ball size is a share of the van der Waals radius; stick width is automatic or set in mm.",
+      "Print: two build styles. Single piece is one solid model. Kit of parts is Molymod style: a ball with a socket for every bond and a separate peg for each bond. Sockets have a rounded, countersunk entry and pegs have chamfered tips so they guide in; the fit gap is adjustable. Parts are laid out on the build plate as the molecule is assembled (flattened and spread out, each peg between its two balls), or packed to save space. Atom numbers can be shown on the parts and in the pose view, matching the numbering in the report. Assembled, the atoms sit exactly where they do in the pose.",
+      "Print: colours. The default scheme is the classic kit colouring (black carbon, white hydrogen, red oxygen, blue nitrogen, yellow sulfur, and so on). Other schemes are Jmol and one colour. Any element's colour can be changed, and sticks can match their atoms or take one colour.",
+      "Print: printability checks for stick and ball size, build volume, separate pieces (bridged with a stick), overhangs, stability on the bed and supports. Printer profiles for FDM 0.4 and 0.6 mm, resin and SLS. Options: best orientation for printing, flat bottom, base plate and break-away support pillars.",
+      "Print: builds one watertight mesh (checked for open and non-manifold edges and loose bodies) and exports STL and 3MF in millimetres (3MF carries the colours, one object per part for kits), colour PLY, the ligand as PDB or SDF in its original pose, the pose transform as JSON, and a text report.",
+      "Dock: the results Export row has a Send to Print button that opens the docked complex in Print.",
+      "Dock: the model self-check is graded by the closest pose's RMSD against the crystal pose: green up to 1.8 Å (good), yellow 1.81 to 2.2 Å (fair), red above 2.2 Å (poor). It now makes at most three attempts instead of ten."]],    ["0.6.3a", "2026-11-30", ["CCX Draw (all tools): Clear all no longer opens a dialog. The first click changes the button to Confirm?, and a second click erases the page (Undo brings it back). The button resets after a few seconds if you do not click again."]],
     ["0.6.3", "2026-11-30", ["Protein Builder is now called Protein (CCX Protein).",
       "Protein: Fetch by PDB ID (from rcsb.org, with PDBe as a fallback; only the ID is sent) is the first and most prominent way to load a structure, shown as a large highlighted box. Pasting PDB text (the same entry as Dock), opening a file and dropping a file are the secondary options. The RCSB template search is removed. The example is offered only while nothing is open, and Paste PDB text in the toolbar reopens the entry box.",
       "Protein: chains can be shown or hidden with tick boxes in the toolbar, as in Dock. The cartoon, ligands, selection and the surface (hydrophobicity and charge) use only the ticked chains.",

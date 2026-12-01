@@ -711,7 +711,9 @@ function interactionsCard(m) {
 
 /* ---------- self-check: redock the structure's own (natural) ligand and measure RMSD against its crystal pose ---------- */
 const HILITE = 0x00ff40; /* bright lime green for the highlighted residue and its interaction lines */
-const RMSD_LIMIT = 2.2, SC_MAX = 10;
+const RMSD_LIMIT = 2.2, RMSD_GOOD = 1.8, SC_MAX = 3; /* RMSD of the closest pose: up to 1.8 Å good (green), 1.81 to 2.2 Å fair (yellow), above 2.2 Å poor (red). Three attempts at most. */
+const SC_GRADE = { good: ['GOOD', 'good'], fair: ['FAIR', 'fair'], poor: ['POOR', 'poor'] };
+function scGrade(c) { if (!c.pass) return 'poor'; if (c.meas === 'rsr') return 'good'; return c.fin.best <= RMSD_GOOD ? 'good' : 'fair'; }
 const nativeLig = () => A.ligs.find(l => l.crystal && l.ref) || null;
 /* Candidates: ligands (HETATM groups) found in the structure, largest first, then any bound ligand loaded as SDF. */
 /* A ligand bonded to the protein (covalent inhibitor, modified residue) cannot be redocked as a free molecule. Detect it from distances: any ligand heavy atom within 1.95 Å of a protein heavy atom. */
@@ -775,7 +777,7 @@ async function selfCheck(opt = {}) {
   const box = inside ? A.box : Dock.boxFromPoints(hv, 12, 20);
   A.running = true; A.cancel = false; A.progress = { grid: 0, lig: 0, name: 'Self-check', i: 0, n: 1 }; renderPanel(); refreshView();
   const prog = () => { const p = A.progress; const g = $('#pg-grid'), r = $('#pg-lig'), t = $('#pg-txt'); if (g) g.style.width = (p.grid * 100) + '%'; if (r) r.style.width = (p.lig * 100) + '%'; if (t) t.textContent = p.name; };
-  conOpen(true); clog('--- Self-check: extracting ' + l.label + ' from the structure and redocking it into its own site. Pass if the best pose is within ' + RMSD_LIMIT + ' Å ---');
+  conOpen(true); clog('--- Self-check: extracting ' + l.label + ' from the structure and redocking it into its own site. Good: closest pose within ' + RMSD_GOOD + ' Å. Fair: up to ' + RMSD_LIMIT + ' Å. Poor: above ' + RMSD_LIMIT + ' Å. Three attempts at most ---');
   if (c.kind === 'het') clog('  ' + l.label + ': ' + hv.length + ' heavy atoms, ' + (l.fm || '') + (l.note ? ' (' + l.note + ')' : ''));
   if (!inside) clog('  Your search box does not cover this ligand, so a temporary box around it is used. Your box is unchanged.');
   let status = 'fail';
@@ -801,7 +803,7 @@ async function selfCheck(opt = {}) {
       attempts.push(at); results.push(res); pass = meas === 'rmsd' ? okM : meas === 'rsr' ? okR : (okM && okR);
       if (rs) clog('  RSR of pose ' + at.bestRank + ': ' + at.rsr.toFixed(3) + ' (top-scoring pose ' + at.topRsr.toFixed(3) + '; crystal ' + rsrRef.toFixed(3) + ')');
       clog('  ' + (meas === 'rsr' ? 'lowest-RSR pose' : 'closest pose') + ' RMSD ' + at.best.toFixed(2) + ' Å (pose ' + at.bestRank + ' of ' + at.poses + '), top-scoring pose ' + at.top.toFixed(2) + ' Å, score of top pose ' + at.kcal.toFixed(2) + ' kcal/mol, ' + at.time.toFixed(0) + ' s', pass ? 'ok' : 'err');
-      if (!pass && k < SC_MAX - 1) clog('  ' + (meas === 'rsr' ? 'No pose fits the density as well as required' : meas === 'both' ? 'No pose passes both tests' : 'No pose is within ' + RMSD_LIMIT + ' Å') + ', so the search is rerun with a new seed (up to ' + SC_MAX + ' attempts).');
+      if (!pass && k < SC_MAX - 1) clog('  ' + (meas === 'rsr' ? 'No pose fits the density as well as required' : meas === 'both' ? 'No pose passes both tests' : 'No pose is within ' + RMSD_LIMIT + ' Å') + ', so the search is rerun with a new seed (' + SC_MAX + ' attempts at most).');
     }
     const fi = pass ? attempts.length - 1 : attempts.reduce((a, b, i) => (b.viol < attempts[a].viol ? i : a), 0), fin = attempts[fi], res = results[fi];
     l.dock = d; const best = res.modes[fin.bestRank - 1]; best.inter = Dock.interactions(d, A.rec, best.pos); best.rmsdRef = fin.best; if (isFinite(fin.rsr)) best.rsr = fin.rsr;
@@ -809,7 +811,7 @@ async function selfCheck(opt = {}) {
     A.pose = { id: 'selfcheck', mode: 0 };
     try { if (ensureViewer()) { showPose(l, best, true); best.img = A.viewer.snapshot(336, 252); } } catch (e) { console.error(e); }
     status = pass ? 'pass' : 'fail';
-    clog('--- Self-check ' + (pass ? 'PASSED' : 'FAILED') + ': RMSD ' + fin.best.toFixed(2) + ' Å after ' + attempts.length + ' attempt' + (attempts.length > 1 ? 's' : '') + ' ---', pass ? 'ok' : 'err');
+    clog('--- Self-check ' + SC_GRADE[scGrade({ pass, meas, fin })][0] + ': RMSD ' + fin.best.toFixed(2) + ' Å after ' + attempts.length + ' attempt' + (attempts.length > 1 ? 's' : '') + ' ---', pass ? 'ok' : 'err');
     if (!pass) toast('Self-check failed: the closest redocked pose was ' + fin.best.toFixed(2) + ' Å after ' + attempts.length + ' attempts. Check the target preparation, protonation and the box.', 8000);
   } catch (e) { conProgress(-1); if (e.message === 'cancelled') { status = 'cancelled'; toast('Self-check cancelled.'); } else { console.error(e); toast('Self-check failed: ' + e.message, 7000); } }
   A.running = false; conProgress(-1); conTouch(); refreshAll(); return status;
@@ -825,8 +827,8 @@ function selfCheckBanner() {
   const cl = scCandidates(), cu = cl.find(x => x.id === A.scSel) || cl[0];
   if (!c && cu && cu.cov) return h('div', { cls: 'scb none' }, h('span', { cls: 'scb-t', text: 'DOCKING SELF CHECK: not applicable' }), h('span', { cls: 'sub', style: 'white-space:normal', text: cu.label + ' is covalently bonded to ' + cu.cov.res + ' ' + cu.cov.resi + '; pick another ligand or load a free one as SDF' }));
   if (!c) return h('div', { cls: 'scb none' }, h('span', { cls: 'scb-t', text: 'DOCKING SELF CHECK: not run' }), h('button', { cls: 'btn sm', type: 'button', text: 'Run it', disabled: A.running || !scCandidates().length, on: { click: async () => { await selfCheck(); renderPanel(); } } }));
-  return h('div', { cls: 'scb ' + (c.pass ? 'pass' : 'fail') }, h('div', { cls: 'scb-t', text: scTitle(c) }),
-    h('div', { cls: 'sub', style: 'white-space:normal', text: (c.pass ? 'PASS' : 'FAIL') + ' (' + (c.meas === 'rsr' ? 'RSR limit ' + c.rsrLimit.toFixed(2) : c.meas === 'both' ? 'RMSD limit ' + c.limit + ' Å and RSR limit ' + c.rsrLimit.toFixed(2) : 'limit ' + c.limit + ' Å') + ') · ' + c.label + ' taken from the structure and redocked · ' + c.attempts.length + ' attempt' + (c.attempts.length > 1 ? 's' : '') }));
+  return h('div', { cls: 'scb ' + scGrade(c) }, h('div', { cls: 'scb-t', text: scTitle(c) }),
+    h('div', { cls: 'sub', style: 'white-space:normal', text: SC_GRADE[scGrade(c)][0] + ' (' + (c.meas === 'rsr' ? 'RSR limit ' + c.rsrLimit.toFixed(2) : c.meas === 'both' ? 'RMSD limit ' + c.limit + ' Å and RSR limit ' + c.rsrLimit.toFixed(2) : 'good up to ' + RMSD_GOOD + ' Å, fair up to ' + c.limit + ' Å') + ') · ' + c.label + ' taken from the structure and redocked · ' + c.attempts.length + ' attempt' + (c.attempts.length > 1 ? 's' : '') }));
 }
 /* The best pose only, shown like any other docking result, at the top of the results. Click to view it in 3D with the crystal pose in grey. */
 function selfCheckPoseCard() {
@@ -859,11 +861,11 @@ function selfCheckCard() {
     h('button', { cls: 'btn', type: 'button', text: 'Load bound ligand (SDF)', disabled: A.running, on: { click: () => inp.click() } }), inp));
   sec.append(h('label', { cls: 'chk' }, h('input', { type: 'checkbox', checked: !!A.o.selfFirst, disabled: A.running, on: { change: e => { A.o.selfFirst = e.target.checked; } } }), h('span', { text: 'Run the self-check before every docking' })));
   const c = A.check; if (!c) return sec;
-  sec.append(h('div', { cls: 'chk-res' }, h('div', { cls: 'row', style: 'gap:8px' }, h('span', { cls: 'chip ' + (c.pass ? 'ok' : 'no'), text: c.pass ? 'PASS' : 'FAIL' }), h('span', { cls: 'aff', text: c.fin.best.toFixed(2), }), h('span', { cls: 'sub', text: 'Å RMSD, ' + (c.meas === 'rsr' ? 'lowest-RSR pose' : 'closest pose') + ' · limit ' + c.limit + ' Å' }), isFinite(c.fin.rsr) ? h('span', { cls: 'aff', text: c.fin.rsr.toFixed(3) }) : null, isFinite(c.fin.rsr) ? h('span', { cls: 'sub', text: 'RSR (crystal ' + c.rsrRef.toFixed(3) + ', limit ' + c.rsrLimit.toFixed(3) + ')' }) : null),
+  sec.append(h('div', { cls: 'chk-res' }, h('div', { cls: 'row', style: 'gap:8px' }, h('span', { cls: 'chip gr-' + scGrade(c), text: SC_GRADE[scGrade(c)][0] }), h('span', { cls: 'aff', text: c.fin.best.toFixed(2), }), h('span', { cls: 'sub', text: 'Å RMSD, ' + (c.meas === 'rsr' ? 'lowest-RSR pose' : 'closest pose') + ' · limit ' + c.limit + ' Å' }), isFinite(c.fin.rsr) ? h('span', { cls: 'aff', text: c.fin.rsr.toFixed(3) }) : null, isFinite(c.fin.rsr) ? h('span', { cls: 'sub', text: 'RSR (crystal ' + c.rsrRef.toFixed(3) + ', limit ' + c.rsrLimit.toFixed(3) + ')' }) : null),
     h('p', { cls: 'sub', style: 'white-space:normal;margin-top:4px', text: c.label + ' redocked. Closest of ' + c.fin.poses + ' poses is pose ' + c.fin.bestRank + ' (' + c.fin.best.toFixed(2) + ' Å); the top-scoring pose is ' + c.fin.top.toFixed(2) + ' Å. ' + c.attempts.length + ' attempt' + (c.attempts.length > 1 ? 's' : '') + ', ' + c.time.toFixed(0) + ' s' + (c.symmetry > 1 ? ', ' + c.symmetry + ' symmetry-equivalent atom mappings checked' : '') + '.' }),
     c.attempts.length > 1 ? h('table', { cls: 'vtab', style: 'margin-top:6px' }, h('thead', {}, h('tr', {}, h('th', { text: 'Attempt' }), h('th', { cls: 'num', text: 'Runs' }), h('th', { cls: 'num', text: 'Top-scoring' }), h('th', { cls: 'num', text: 'Closest' }))),
       h('tbody', {}, ...c.attempts.map(a => h('tr', {}, h('td', { text: String(a.n) }), h('td', { cls: 'num', text: String(a.runs) }), h('td', { cls: 'num', text: a.top.toFixed(2) + ' Å' }), h('td', { cls: 'num', text: a.best.toFixed(2) + ' Å' }))))) : null,
-    c.pass ? null : h('p', { cls: 'warn', style: 'margin-top:6px', text: 'Even the larger searches stayed above the limit. Typical causes: wrong protonation or missing waters or cofactors in the target, a box that is too small, or a ligand that is not the one in this structure.' })));
+    c.pass ? null : h('p', { cls: 'warn', style: 'margin-top:6px', text: 'All three attempts stayed above the limit. Typical causes: wrong protonation or missing waters or cofactors in the target, a box that is too small, or a ligand that is not the one in this structure.' })));
   return sec;
 }
 function panelRes() {
@@ -896,11 +898,13 @@ function panelRes() {
   const nm = ligLabel(l).replace(/\W+/g, '_');
   box.append(h('div', { cls: 'sec' }, h('h3', { text: 'Export' }), h('div', { cls: 'row' },
     h('button', { cls: 'btn sm', text: 'Table (CSV)', on: { click: exportCSV } }), h('button', { cls: 'btn sm', text: 'Pose (SDF)', on: { click: () => saveFile(nm + '_pose' + m.rank + '.sdf', Chem.toSDF(poseMol(l, m), l.name + ' pose ' + m.rank)) } }),
+    h('button', { cls: 'btn sm', text: 'Send to Print', on: { click: () => sendPrint(complexPDB(l, m), nm + ' pose ' + m.rank) } }),
     h('button', { cls: 'btn sm', text: 'Complex (PDB)', on: { click: () => saveFile(nm + '_complex' + m.rank + '.pdb', complexPDB(l, m)) } }),
     h('button', { cls: 'btn sm', text: 'Pose image', on: { click: async () => { showPose(l, m); saveFile(nm + '_pose' + m.rank + '.png', await dataUrlBlob(A.viewer.snapshot(1600, snapH(1600)))); } } })),
     h('p', { cls: 'note', text: 'Affinity is the Vina-style score of the pose, scaled for rotatable bonds, shown in kcal/mol by default (switch to kJ/mol above; (1 kcal = 4.184 kJ). It ranks poses well and compounds only roughly. Treat it as an estimate.' })));
   return box;
 }
+function sendPrint(text, name) { try { localStorage.setItem('ccx.print.payload', JSON.stringify({ text, name, t: Date.now() })); } catch (e) { toast('Could not hand off (browser storage is blocked). Save the Complex PDB and open it in Print.'); return; } window.open('../print/', '_blank'); }
 const poseMol = (l, m) => ({ atoms: l.dock.mol.atoms.map((a, i) => ({ ...a, x: m.pos[3*i], y: m.pos[3*i+1], z: m.pos[3*i+2] })), bonds: l.dock.mol.bonds });
 function complexPDB(l, m) {
   let s = '', k = 1; const rec = A.rec;
