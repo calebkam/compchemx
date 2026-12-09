@@ -12,8 +12,8 @@ Browser-based chemistry tools. Static files only: no build step, no server code,
 | CCX NMR Sim | `nmr/` | Draw → predicted 1H, 13C, DEPT-135, COSY, HSQC and HMBC spectra: shifts, multiplets, integrals, correlation tables, peak report, CSV and PNG export |
 | CCX NMR Read | `nmrread/` | Bruker or JCAMP-DX FID, or Bruker 2D ser (acqus optional) → processed 1D spectrum or 2D contour map (FT, phasing, baseline, referencing), peaks, integrals, ACS-style report, expansions, solvent suppression, PDF, SVG and PNG export |
 | CCX Protein | `protein/` | PDB file or ID → primary, secondary (DSSP-style) and tertiary structure, a molecular surface coloured by hydrophobicity or electrostatics, and template-based homology models (PDB download) |
-| CCX Print | `print/` | PDB, SDF or a Dock pose → ligand in its bound pose → to-scale ball-and-stick model (single piece or Molymod-style kit) with colour schemes → printability checks → STL, 3MF, PLY, pose matrix (beta) |
-| CCX Shape | `shape/` | Draw → Lewis structure with resonance, VSEPR geometry and shape, polarity, and a 3D electron-domain viewer (beta) |
+| CCX Print | `print/` | PDB, SDF or a Dock pose → ligand in its bound pose → to-scale ball-and-stick model (single piece or Molymod-style kit) with colour schemes → printability checks → STL, 3MF, PLY, pose matrix |
+| CCX Shape | `shape/` | Draw → Lewis structure with resonance, VSEPR geometry and shape, polarity, and a 3D electron-domain viewer |
 | Changelog, Reference and Citation | `changelog/` | What changed (add an entry with every release), the references, and how to cite our work |
 | Shared | `shared/` | `theme.js`, `nav.js`, `versions.js` and one copy of three.js r128 |
 

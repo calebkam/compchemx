@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.7.1a" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.9.0" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.7.1a"></script>
-<script src="../shared/brand.js?v=0.7.1a"></script>
-<script src="../shared/versions.js?v=0.7.1a"></script>
+<script src="../shared/theme.js?v=0.9.0"></script>
+<script src="../shared/brand.js?v=0.9.0"></script>
+<script src="../shared/versions.js?v=0.9.0"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,6 +88,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
+    ["0.9.0", "2026-12-08", ["All tools are now Stable: Draw, Dock, Protein, Print, NMR Sim, NMR Read and Shape.",
+      "Version 0.9.0 is the final testing, commissioning and verification stage before Version 1."]],
     ["0.7.1a", "2026-12-02", ["Draw: new Substituent card. Select a ring (or single atoms) and tag it with -R (or R\u2081, R\u2082, R\u2083, Ar, X, Y). A whole ring gets one group on its outside, at the top atom; single atoms each get one."]],
     ["0.7.1", "2026-12-02", ["Draw: Line up reaction no longer squeezes a reaction. Spacing is the default or the widest gap already there, whichever is larger, and arrows keep their length.",
       "Print: in the print preview, dragging now turns the model on the plate's vertical axis (a turntable), so the plate stays level; pan with shift, ctrl or right-drag."]],

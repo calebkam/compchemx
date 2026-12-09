@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform">CompChemX</title>
-<link rel="icon" href="shared/favicon.svg?v=0.7.1a" type="image/svg+xml">
+<link rel="icon" href="shared/favicon.svg?v=0.9.0" type="image/svg+xml">
 <meta name="description" content="CompChemX: browser-based tools for drawing molecules and docking them to proteins. Everything runs locally in your browser.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="shared/theme.js?v=0.7.1a"></script>
-<script src="shared/brand.js?v=0.7.1a"></script>
-<script src="shared/versions.js?v=0.7.1a"></script>
+<script src="shared/theme.js?v=0.9.0"></script>
+<script src="shared/brand.js?v=0.9.0"></script>
+<script src="shared/versions.js?v=0.9.0"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -90,15 +90,15 @@ const TOOLS = [
     text: 'A 2D chemical structure editor. Draw rings, chains, charges and stereochemistry, get IUPAC names offline, copy or paste SMILES and see the structure in 3D.' },
   { group: 'comp', name: cpName('dock'), href: 'dock/', icon: 'dock', tag: 'Build and dock',
     text: 'Convert a drawing to 3D, minimise its energy, define a binding pocket on a PDB structure and dock it. Poses, images, drug-likeness and kcal/mol or kJ/mol.' },
-  { group: 'comp', name: cpName('protein'), href: 'protein/', icon: 'protein', tag: 'Proteins and homology', status: 'Beta',
+  { group: 'comp', name: cpName('protein'), href: 'protein/', icon: 'protein', tag: 'Proteins and homology',
     text: 'Open a protein from a PDB file or ID and see its primary, secondary and tertiary structure, a surface coloured by hydrophobicity or charge, and build a homology model from a template.' },
-  { group: 'print', name: cpName('print'), href: 'print/', icon: 'print', tag: '3D-print a ligand', status: 'Beta',
+  { group: 'print', name: cpName('print'), href: 'print/', icon: 'print', tag: '3D-print a ligand',
     text: 'Lift a bound ligand out of a PDB or docking result with its pose untouched, turn it into a to-scale ball-and-stick model, check it will print, and export an STL.' },
   { group: 'nmr', name: cpName('nmr'), href: 'nmr/', icon: 'nmr', tag: 'Predict spectra',
     text: 'Draw a molecule and see its predicted 1H and 13C NMR spectrum: shifts, multiplets, integrals and DEPT-135, at the field strength you choose.' },
-  { group: 'nmr', name: cpName('nmrread'), href: 'nmrread/', icon: 'nmrread', tag: 'Read FIDs', status: 'Beta',
+  { group: 'nmr', name: cpName('nmrread'), href: 'nmrread/', icon: 'nmrread', tag: 'Read FIDs',
     text: 'Open a Bruker or JCAMP-DX FID, process it (Fourier transform, phasing, baseline, referencing) and export a publication-ready spectrum as PDF, SVG or PNG.' },
-  { group: 'gen', name: cpName('shape'), href: 'shape/', icon: 'shape', tag: 'Lewis and VSEPR', status: 'Beta',
+  { group: 'gen', name: cpName('shape'), href: 'shape/', icon: 'shape', tag: 'Lewis and VSEPR',
     text: 'Draw a molecule and get its Lewis structure with resonance forms, VSEPR geometry and shape, polarity, and a 3D view showing lone pairs, bonds and pi electron clouds.' }
 ];
 const ICONS = {
