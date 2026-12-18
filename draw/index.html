@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="draw">CCX Draw</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.9.1" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.9.2" type="image/svg+xml">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.9.1"></script>
-<script src="../shared/brand.js?v=0.9.1"></script>
-<script src="../shared/versions.js?v=0.9.1"></script>
+<script src="../shared/theme.js?v=0.9.2"></script>
+<script src="../shared/dropzone.js?v=0.9.2"></script>
+<script src="../shared/brand.js?v=0.9.2"></script>
+<script src="../shared/versions.js?v=0.9.2"></script>
 <script src="../shared/vendor/three.min.js"></script>
-<script src="../dock/chem.js?v=0.9.1"></script>
+<script src="../dock/chem.js?v=0.9.2"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -1597,7 +1598,7 @@ function molfile(list){const as=list||ofT('a'),idx={};as.forEach((a,i)=>idx[a.id
   const lines=(tag,arr)=>{for(let i=0;i<arr.length;i+=8){const c=arr.slice(i,i+8);m+=`M  ${tag}`+pad(c.length,3)+c.map(([n,v])=>pad(n,4)+pad(v,4)).join('')+'\n'}};
   lines('CHG',as.filter(a=>a.q).map(a=>[idx[a.id],a.q]));lines('RAD',as.filter(a=>a.rad).map(a=>[idx[a.id],2]));
   return m+'M  END\n'}
-function importMol(t){const ln=t.replace(/\r/g,'').split('\n');if(!/V2000/.test(ln[3]||''))throw new Error('Only V2000 molfiles are supported.');
+function importMol(t){const ln=t.replace(/\r/g,'').split('\n');{let k=ln.findIndex(l=>/V2000/.test(l));while(k>=0&&k<3){ln.unshift('');k++}}if(!/V2000/.test(ln[3]||''))throw new Error('Only V2000 molfiles are supported.');
   const na=parseInt(ln[3].substr(0,3)),nb=parseInt(ln[3].substr(3,3));if(!(na>0))throw new Error('No atoms found.');
   const raw=[];for(let i=0;i<na;i++){const l=ln[4+i];raw.push({x:parseFloat(l.substr(0,10)),y:parseFloat(l.substr(10,10)),el:l.substr(31,3).trim()})}
   const bonds=[];for(let i=0;i<nb;i++){const l=ln[4+na+i];bonds.push({a:parseInt(l.substr(0,3))-1,b:parseInt(l.substr(3,3))-1,o:parseInt(l.substr(6,3)),s:parseInt(l.substr(9,3))||0})}
@@ -1620,6 +1621,12 @@ async function saveFile(name,data,note){let dl=null;try{dl=await window.claude?.
 async function copyText(t,note,ta){try{await navigator.clipboard.writeText(t);note.textContent='Copied to clipboard.'}
   catch(e){if(ta){ta.focus();ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}note.textContent=ok?'Copied to clipboard.':'Select the text and copy it manually.'}else note.textContent='Copy was blocked here.'}}
 
+/* drag-and-drop import: MOL, SDF, SMILES, CompChemX */
+function importText(t){t=t.trim();if(!t)throw new Error('The file is empty.');
+  if(t[0]==='{'){const o=JSON.parse(t);if(!o||typeof o.o!=='object')throw new Error('That JSON is not a CompChemX file.');S=o;touch()}
+  else if(!/V2000/.test(t)&&!/\n/.test(t)){importSmiles(t,true);return}else importMol(t);
+  sel=new Set();commit();fitView()}
+if(window.CCXDrop)CCXDrop.attach((f,t)=>{if(/\.(pdb|ent|pdbqt|mol2|xyz)$/i.test(f.name)){flashHint('Draw reads MOL, SDF, SMILES and CompChemX files. Open PDB files in Protein, Dock or Print.');return}try{importText(t);closeModal();flashHint('Imported '+f.name+'. Undo brings the previous page back.')}catch(e){flashHint('Could not import '+f.name+': '+e.message)}});
 function openImport(){const wrap=mk('div',{style:'display:flex;flex-direction:column;gap:12px'}),note=mk('div',{cls:'note',role:'status',text:'Accepts a V2000 molfile, a CompChemX file or a SMILES string. This replaces the current page. Undo brings it back.'});
   const ta=mk('textarea',{id:'m-in',placeholder:'Paste a molfile or CompChemX JSON here','aria-label':'Text to import',spellcheck:'false'});
   const fi=mk('input',{type:'file',id:'m-file',accept:'.mol,.sdf,.json,.txt','aria-label':'Choose a file',on:{change:e=>{const fl=e.target.files[0];if(!fl)return;const rd=new FileReader();rd.onload=()=>{ta.value=String(rd.result)};rd.readAsText(fl)}}});
@@ -2296,6 +2303,6 @@ $('#al-line').onclick=lineUp;
   window.addEventListener('resize',schedule);
 })();
 </script>
-<script src="../shared/nav.js?v=0.9.1"></script>
+<script src="../shared/nav.js?v=0.9.2"></script>
 </body>
 </html>

@@ -103,6 +103,15 @@ function poll() { const t = blMolfile(); if (t == null || t === BL.last) return;
 setInterval(poll, 700);
 
 /* ===================== ligand library ===================== */
+if (window.CCXDrop) CCXDrop.attach(function (f, t) {
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  if (['pdb', 'ent', 'pdbqt'].indexOf(ext) >= 0 || (/^(ATOM|HETATM|HEADER)/m.test(t) && ext === 'txt')) { A.example = null; loadReceptorText(t, f.name); return; }
+  if (['sdf', 'mol'].indexOf(ext) >= 0) {
+    try { const l = addLigand(Chem.parseMol(t), f.name.replace(/\.[^.]+$/, '')); A.sel = l.id; refreshAll(); toast('Loaded ' + f.name + ' as a ligand.'); }
+    catch (e) { toast('Could not read ' + f.name + ': ' + e.message, 6000); }
+    return; }
+  toast('Dock accepts PDB files (receptor) and SDF or MOL files (ligand).', 6000);
+}, 'Drop a PDB (target) or SDF/MOL (ligand) file');
 function addLigand(parsed, name, extra) {
   const id = A.nextId++, l = Object.assign({ id, name: name || 'Compound ' + id, parsed, mol: null, state: '2d', E: null, hist: [], parts: null, fm: '', mw: 0 }, extra || {});
   try { const f = Chem.formula(l.mol || Chem.prepare(parsed)); l.fm = f.text; l.mw = f.mass; } catch (e) {}

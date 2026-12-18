@@ -8,6 +8,7 @@ let K = null, viewer = null, parsed = null, ctx = null, lig = null, L = null, me
 const O = { scale: 10, ballFrac: 0.3, stickD: null, hydrogens: false, bridge: true, orient: 'pose', plate: false, supports: true, flat: true, profile: 'fdm04', quality: 'standard', style: 'single', scheme: 'molymod', custom: {}, singleCol: 0x9a9a9a, stickCol: null, clearance: null };
 
 /* ---------- loading ---------- */
+if (window.CCXDrop) CCXDrop.attach(function (f, t) { loadText(t, f.name); }, 'Drop a PDB, SDF, MOL, MOL2 or XYZ file');
 function loadText(text, name) {
   let p; try { p = Ligand.parse(text, name); } catch (e) { toast('Could not read that: ' + e.message, 6000); return; }
   if (!p.ligands.length) { toast('No ligand found. A PDB needs HETATM records for the ligand; otherwise open an SDF, MOL2 or XYZ.', 7000); return; }
