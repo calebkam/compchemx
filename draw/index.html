@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="draw">CCX Draw</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.9.0" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.9.1" type="image/svg+xml">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.9.0"></script>
-<script src="../shared/brand.js?v=0.9.0"></script>
-<script src="../shared/versions.js?v=0.9.0"></script>
+<script src="../shared/theme.js?v=0.9.1"></script>
+<script src="../shared/brand.js?v=0.9.1"></script>
+<script src="../shared/versions.js?v=0.9.1"></script>
 <script src="../shared/vendor/three.min.js"></script>
-<script src="../dock/chem.js?v=0.9.0"></script>
+<script src="../dock/chem.js?v=0.9.1"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -1028,6 +1028,7 @@ function ghostSVG(){if(!G)return'';const st='style="stroke:var(--sel)" fill="non
   if(G.k==='chain')return`<polyline points="${G.pts.map(p=>f(p.x)+','+f(p.y)).join(' ')}" ${st} stroke-opacity=".8"/><text x="${f(G.pts[G.pts.length-1].x+10)}" y="${f(G.pts[G.pts.length-1].y-8)}" font-size="13" style="fill:var(--sel)">${G.pts.length-1}</text>`;
   if(G.k==='asnap')return G.hl.map(hlSVG).join('');
   if(G.k==='arrow')return(G.hl?G.hl.map(hlSVG).join(''):'')+`<g style="color:var(--sel)" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none">${arrowSVG(G.o,'currentColor','stroke="none"')}</g>`;
+  if(G.k==='lasso')return`<polygon points="${G.pts.map(p=>f(p.x)+','+f(p.y)).join(' ')}" stroke-width="${f(1.3/V.k)}" stroke-dasharray="5 4" stroke-linejoin="round" style="stroke:var(--sel);fill:var(--sel);fill-opacity:.07"/>`;
   if(G.k==='rect')return`<rect x="${f(G.x)}" y="${f(G.y)}" width="${f(G.w)}" height="${f(G.h)}" stroke-width="${f(1.3/V.k)}" stroke-dasharray="5 4" style="stroke:var(--sel);fill:var(--sel);fill-opacity:.07"/>`;
   if(G.k==='snap')return`<circle cx="${f(G.x)}" cy="${f(G.y)}" r="${f(6/V.k)}" ${st} stroke-width="${f(2/V.k)}"/>`;
   return''}
@@ -1232,13 +1233,13 @@ function editText(o,isNew){openEditor(o.x,o.y,o.fs,o.s,v=>{if(!v.trim()){if(isNe
 function editArrowLabel(o){const m={x:(o.p0.x+o.p1.x)/2,y:(o.p0.y+o.p1.y)/2};openEditor(m.x-50,m.y-18,16,o.label||'',v=>{o.label=v;commit()},140)}
 
 /* ---------- pointer interaction ---------- */
-const HINTS={select:'Click to select (click inside a ring to select the ring, then drag its round handle to rotate), drag to move, drag empty space to box-select. Double-click an atom or text to edit it.',hand:'Drag to pan the page.',erase:'Click or drag across objects to delete them.',
+const HINTS={lasso:'Drag a freehand loop around what you want to select. Hold Shift to add to the current selection.',select:'Click to select (click inside a ring to select the ring, then drag its round handle to rotate), drag to move, drag empty space to box-select. Double-click an atom or text to edit it.',hand:'Drag to pan the page.',erase:'Click or drag across objects to delete them.',
   bond:'Drag from an atom or empty space to draw a bond. Click a bond to change it, click an atom to extend the chain. Alt = free angle.',chain:'Drag to draw a zigzag chain; the number of bonds follows the drag.',
   ring:'Click empty space, an atom (spiro) or a bond (fused) to place the ring. Hold and drag before releasing to rotate it (snaps every 15\u00b0, Alt = fine).',atom:'Click an atom to change its element, or click empty space to place one. Drag from an atom for a new bond.',
   deco:'Click an atom to add or change it.',arrow:'Drag from a lone pair, bond or atom to where the electrons go, or click the source and then the destination. Arrows stay attached to the structure. Shift flips the bow; drag the handles to re-attach or reshape.',
   rxn:'Drag to draw a reaction arrow. Double-click it afterwards to add conditions.',plus:'Click to place a plus sign between structures. Drag it afterwards to adjust.',note:'Click to place an annotation, or drag from an atom or bond to the spot where the note should sit; a leader line follows the atom. Use | for a new line.',text:'Click to add text. Use _2 for subscripts and ^+ for superscripts.',bracket:'Drag a box to bracket a structure.',tpl:'Click an atom to attach the group, or click empty space to place it.'};
 function hintFor(){return HINTS[tool==='bond'&&0?'bond':tool]||''}
-function setTool(t){tool=t;D=null;G=null;PEND=null;closeEditor(false);if(t!=='select')sel.clear();$('#hint').textContent=hintFor();svg.style.cursor=t==='select'?'default':t==='hand'?'grab':t==='erase'?'cell':'crosshair';syncRail();schedule()}
+function setTool(t){tool=t;D=null;G=null;PEND=null;closeEditor(false);if(t!=='select'&&t!=='lasso')sel.clear();$('#hint').textContent=hintFor();svg.style.cursor=t==='select'?'default':t==='hand'?'grab':t==='erase'?'cell':'crosshair';syncRail();schedule()}
 
 function bondClick(bd){const st=bondStyle;
   if(st.s==='p'&&bd.s==='p'&&bd.o===st.o&&st.o<3){bd.o=bd.o+1}
@@ -1266,6 +1267,7 @@ svg.addEventListener('pointerdown',e=>{
   if(t==='bond'||t==='atom'){const h=hit(P,t==='bond'?['a','b']:['a']);
     if(h&&h.t==='b'){D={k:'bclick',id:h.id,s:P};return}
     D={k:'bond',a:h?S.o[h.id]:null,s:h?P:gs(P),moved:false,alt:e.altKey};return}
+  if(t==='lasso'){if(!e.shiftKey)sel=new Set();D={k:'lasso',pts:[{x:P.x,y:P.y}]};schedule();return}
   if(t==='chain'){const h=hit(P,['a']);D={k:'chain',a:h?S.o[h.id]:null,s:h?{x:S.o[h.id].x,y:S.o[h.id].y}:gs(P),flip:e.shiftKey};return}
   if(t==='ring'){const P2=gsFree(P),pl=ringPlan(ringSpec.n,P2),pv=pl.h&&pl.h.t==='a'?S.o[pl.h.id]:pl.h?null:P2;
     const cen=pl.pts.reduce((q,p)=>({x:q.x+p.x/pl.pts.length,y:q.y+p.y/pl.pts.length}),{x:0,y:0});
@@ -1303,6 +1305,7 @@ svg.addEventListener('pointermove',e=>{const P=toWorld(e);$('#pos').textContent=
     if(!isCurved(o)&&!e.altKey&&D.w!=='c'){if(opt.snap)q=gs(q);else{const a=D.w==='p0'?o.p1:o.p0,ang=Math.round(Math.atan2(q.y-a.y,q.x-a.x)/(PI/12))*PI/12,d=hyp(q.x-a.x,q.y-a.y);q={x:a.x+Math.cos(ang)*d,y:a.y+Math.sin(ang)*d}}}
     o[D.w]=q;D.moved=true;schedule();return}
   if(D.k==='move'){let dx=P.x-D.s.x,dy=P.y-D.s.y;if(opt.snap){const k0=Object.keys(D.orig).find(i=>D.orig[i].x!=null),k1=Object.keys(D.orig).find(i=>D.orig[i].p0),a=k0?D.orig[k0]:k1?D.orig[k1].p0:null;if(a){const t=gs({x:a.x+dx,y:a.y+dy});dx=t.x-a.x;dy=t.y-a.y}}if(!D.moved&&hyp(dx,dy)*V.k<4)return;if(!D.moved){D.moved=true;detachLoose()}D.tg=null;applyPos(D.orig,q=>({x:q.x+dx,y:q.y+dy}));schedule();return}
+  if(D.k==='lasso'){const l=D.pts[D.pts.length-1];if(hyp(P.x-l.x,P.y-l.y)*V.k>3){D.pts.push({x:P.x,y:P.y});G={k:'lasso',pts:D.pts}}schedule();return}
   if(D.k==='marq'){G={k:'rect',x:Math.min(D.s.x,P.x),y:Math.min(D.s.y,P.y),w:Math.abs(P.x-D.s.x),h:Math.abs(P.y-D.s.y)};schedule();return}
   if(D.k==='erase'){const h=hit(P,['r','a','x','k','b']);if(h){del([h.id]);D.n++;schedule()}return}
   if(D.k==='bclick'){return}
@@ -1337,6 +1340,13 @@ svg.addEventListener('pointerup',e=>{const P=toWorld(e),d=D;D=null;svg.style.cur
   if(d.k==='rot'){$('#hint').textContent=hintFor();if(d.moved)commit();else schedule();return}
   if(d.k==='handle'){if(d.moved)commit();else schedule();return}
   if(d.k==='move'){if(d.tg){sel.delete(d.tg)}if(d.moved)commit();else schedule();return}
+  if(d.k==='lasso'){const pts=d.pts;if(pts.length>=3){
+      const inn=q=>{let c=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a.y>q.y)!==(b.y>q.y)&&q.x<(b.x-a.x)*(q.y-a.y)/(b.y-a.y)+a.x)c=!c}return c};
+      for(const o of vals()){
+        if(o.t==='a'&&inn(o))sel.add(o.id);else if(o.t==='b'){if(inn(S.o[o.a])&&inn(S.o[o.b]))sel.add(o.id)}
+        else if(o.t==='r'){if(inn(o.p0)&&inn(o.p1))sel.add(o.id)}else if(o.t==='x'){if(inn(o))sel.add(o.id)}
+        else if(o.t==='k'){if(inn(o)&&inn({x:o.x+o.w,y:o.y+o.h}))sel.add(o.id)}}}
+    schedule();return}
   if(d.k==='marq'){const x0=Math.min(d.s.x,P.x),x1=Math.max(d.s.x,P.x),y0=Math.min(d.s.y,P.y),y1=Math.max(d.s.y,P.y),inn=q=>q.x>=x0&&q.x<=x1&&q.y>=y0&&q.y<=y1;
     if(x1-x0>3/V.k||y1-y0>3/V.k){for(const o of vals()){
       if(o.t==='a'&&inn(o))sel.add(o.id);else if(o.t==='b'){if(inn(S.o[o.a])&&inn(S.o[o.b]))sel.add(o.id)}
@@ -1406,6 +1416,7 @@ const ngon=(n,r=9)=>{let d='';for(let i=0;i<n;i++){const a=-PI/2+i*2*PI/n;d+=(i?
 const dashIc=()=>{let d='';for(let i=0;i<5;i++){const t=i/4,x=5+14*t,y=19-14*t,w=(0.7+t*3.2)*0.707;d+=`M${f(x-w)} ${f(y-w)}L${f(x+w)} ${f(y+w)}`}return pth(d)};
 const ICON={
   select:pth('M7 4l10 7.5-4.6 1 2.6 5-2.4 1.2-2.6-5L7 17z'),
+  lasso:pth('M12 4c4.4 0 8 2 8 4.5S16.4 13 12 13 4 11 4 8.5 7.6 4 12 4zM9.5 12.6C8 14 8 16 9.5 17.2c1 .8 2.3.6 2.5 2.3'),
   hand:pth('M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3'),
   erase:pth('M4.5 15.5l8-9.5 7 6-6 7H9zM9 19.5h10'),
   single:pth('M5 19L19 5'),double:pth('M4 15L15 4M9 20L20 9'),triple:pth('M3 12L12 3M8 17L17 8M13 22L22 13'),
@@ -1433,6 +1444,7 @@ const elItem=e=>({id:'el'+e,tx:e,t:'Atom: '+e,on:()=>tool==='atom'&&curEl===e,go
 const RAIL=[
   {h:'Tools',items:[
     {id:'select',ic:ICON.select,t:'Select and move (V)',on:()=>tool==='select',go:()=>setTool('select')},
+    {id:'lasso',ic:ICON.lasso,t:'Lasso: draw a freehand loop to select (L)',on:()=>tool==='lasso',go:()=>setTool('lasso')},
     {id:'hand',ic:ICON.hand,t:'Pan (hold Space)',on:()=>tool==='hand',go:()=>setTool('hand')},
     {id:'erase',ic:ICON.erase,t:'Eraser (E)',on:()=>tool==='erase',go:()=>setTool('erase')}]},
   {h:'Bonds',items:[
@@ -1576,6 +1588,7 @@ function smilesOf(comp){
     const ch=kids[a.id];ch.forEach((k,i)=>{const t=bsym(k.b)+emit(k.n);s+=i<ch.length-1?'('+t+')':t});return s};
   return emit(comp[0])}
 function smilesAll(){const cs=components();return cs.map(smilesOf).join('.')}
+function selCompAtoms(){const ids=new Set();for(const c of components())if(c.some(a=>sel.has(a.id)))c.forEach(a=>ids.add(a.id));return ofT('a').filter(a=>ids.has(a.id))}
 function molfile(list){const as=list||ofT('a'),idx={};as.forEach((a,i)=>idx[a.id]=i+1);
   const bs=ofT('b').filter(b=>idx[b.a]&&idx[b.b]),pad=(s,n)=>String(s).padStart(n),sc=1.5/L;
   let m='\n  CompChemX\n\n'+pad(as.length,3)+pad(bs.length,3)+'  0  0  0  0  0  0  0  0999 V2000\n';
@@ -1761,7 +1774,7 @@ document.addEventListener('keydown',e=>{
   if(kl==='f'&&sel.size&&[...sel].some(i=>S.o[i]&&S.o[i].t==='r'&&isCurved(S.o[i]))){for(const i of sel){const o=S.o[i];if(o&&o.t==='r'&&isCurved(o))flipArrow(o)}commit();return}
   if(kl==='g'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const c=$('#o-snap');c.checked=!c.checked;c.onchange({target:c});return}
   if(KEYEL[kl]){const elx=KEYEL[kl];if(ha){ha.el=elx;ha.custom=false;commit()}else{curEl=elx;setTool('atom')}return}
-  if(kl==='v')setTool('select');else if(kl==='b'){bondStyle={o:1,s:'p'};setTool('bond')}else if(kl==='e')setTool('erase');
+  if(kl==='v')setTool('select');else if(kl==='l'&&!e.shiftKey)setTool('lasso');else if(kl==='b'){bondStyle={o:1,s:'p'};setTool('bond')}else if(kl==='e')setTool('erase');
   else if(kl==='r'){ringSpec={n:6,kek:false};setTool('ring')}else if(kl==='a'){curlyKind='curly';setTool('arrow')}else if(kl==='t')setTool('text')});
 document.addEventListener('keyup',e=>{if(e.key===' '){space=false;svg.style.cursor=tool==='select'?'default':tool==='hand'?'grab':tool==='erase'?'cell':'crosshair'}});
 
@@ -1825,7 +1838,7 @@ $('#b-word').onclick=async()=>{
   catch(e){openExport('word','Copying is blocked in this view. Use Save .docx, then open the file in Word.')}};
 
 /* ---------- export dialog ---------- */
-function openExport(start,msg){let fmt=start||'svg',trans=false,first=msg||'';
+function openExport(start,msg){let fmt=start||'svg',trans=false,selOnly=true,first=msg||'';
   const wrap=mk('div',{style:'display:flex;flex-direction:column;gap:12px'});
   const fmts=mk('div',{cls:'bar'}),area=mk('div'),note=mk('div',{cls:'note',role:'status'}),acts=mk('div',{cls:'bar'});
   const tl=mk('label',{cls:'chk'},mk('input',{type:'checkbox',id:'x-trans',on:{change:e=>{trans=e.target.checked;draw()}}}),'Transparent background');
@@ -1851,7 +1864,9 @@ function openExport(start,msg){let fmt=start||'svg',trans=false,first=msg||'';
         if(!note.textContent)note.textContent='Pastes into Word at true size. '+dims}}
     else{let text='',name='';
       if(fmt==='svg'){const e=svgExport(trans,true);text=e.svg;name='compchemx.svg';area.append(mk('div',{id:'pv'},mk('img',{src:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(text),alt:'Preview of the exported SVG'})))}
-      else if(fmt==='mol'){text=molfile();name='compchemx-molfile.txt'}
+      else if(fmt==='mol'){const sa=selCompAtoms();if(selOnly&&sa.length){text=molfile(sa);name='compchemx-selected.mol'}else{text=molfile();name='compchemx.mol'}
+        area.append(mk('div',{cls:'bar'},sa.length?mk('label',{cls:'chk'},mk('input',{type:'checkbox',id:'x-selonly',checked:selOnly,on:{change:e=>{selOnly=e.target.checked;draw()}}}),'Selected compound only ('+sa.length+' atoms)'):mk('span',{cls:'note',text:'Select a compound to export only that one.'})));
+        if(sa.length&&selOnly&&!note.textContent)note.textContent='Exporting the whole connected compound for each selected atom.'}
       else if(fmt==='smi'){try{text=smilesAll()}catch(e){text=''}name='compchemx-smiles.txt';if(/\*/.test(text))note.textContent='Custom labels are written as * in SMILES.'}
       else{text=JSON.stringify(S);name='compchemx.json'}
       const ta=mk('textarea',{readonly:'',id:'x-text','aria-label':'Export text',spellcheck:'false',value:text});area.append(ta);
@@ -2281,6 +2296,6 @@ $('#al-line').onclick=lineUp;
   window.addEventListener('resize',schedule);
 })();
 </script>
-<script src="../shared/nav.js?v=0.9.0"></script>
+<script src="../shared/nav.js?v=0.9.1"></script>
 </body>
 </html>
