@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.9.2" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.9.2a" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.9.2"></script>
-<script src="../shared/brand.js?v=0.9.2"></script>
-<script src="../shared/versions.js?v=0.9.2"></script>
+<script src="../shared/theme.js?v=0.9.2a"></script>
+<script src="../shared/brand.js?v=0.9.2a"></script>
+<script src="../shared/versions.js?v=0.9.2a"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,7 +88,8 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
-    ["0.9.2", "2026-12-18", ["Draw, Dock and Print: Drag and drop a file onto the page to import it. Draw reads MOL, SDF, SMILES and CompChemX files. Dock reads PDB files as the target and SDF or MOL files as ligands. Print reads PDB, SDF, MOL, MOL2 and XYZ files.", "Draw: Fixed molfiles with a blank title line being rejected as not V2000 when imported."]],
+    ["0.9.2a", "2026-12-18", ["Protein: Load a docked ligand SDF (from Dock or any docking program) and review its pose in the protein. Several poses can be shown at once in different colours.", "Protein: Compare docked poses with a reference ligand (a ligand in the loaded structure, or another loaded pose) and report the heavy-atom RMSD, with symmetry-equivalent atoms matched. Green up to 1.8 Å, yellow 1.81 to 2.2 Å, red above 2.2 Å."]],
+      ["0.9.2", "2026-12-18", ["Draw, Dock and Print: Drag and drop a file onto the page to import it. Draw reads MOL, SDF, SMILES and CompChemX files. Dock reads PDB files as the target and SDF or MOL files as ligands. Print reads PDB, SDF, MOL, MOL2 and XYZ files.", "Draw: Fixed molfiles with a blank title line being rejected as not V2000 when imported."]],
       ["0.9.1", "2026-12-18", ["Draw: Added a Lasso tool (L) for selecting by drawing a freehand loop. Hold Shift to add to the current selection.", "Draw: Molfile export can now export only the selected compound, as a .mol file."]],
       ["0.9.0", "2026-12-08", ["All tools are now Stable: Draw, Dock, Protein, Print, NMR Sim, NMR Read and Shape.",
       "Version 0.9.0 is the final testing, commissioning and verification stage before Version 1."]],

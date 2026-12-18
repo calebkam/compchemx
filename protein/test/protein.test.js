@@ -74,4 +74,12 @@ const text = fs.readFileSync(path.join(__dirname, '../../dock/data/1iep.pdb'), '
   ok(Cm.grade({ gdt: 95, tm: 0.95, rmsdAll: 1 }).overall === 'excellent' && Cm.grade({ gdt: 75, tm: 0.8, rmsdAll: 2 }).overall === 'good' && Cm.grade({ gdt: 55, tm: 0.6, rmsdAll: 4 }).overall === 'fair' && Cm.grade({ gdt: 30, tm: 0.3, rmsdAll: 9 }).label.startsWith('No match'), 'grade thresholds');
   let threw = false; try { Cm.compare(r0.model, { chains: [] }); } catch (e) { threw = true; } ok(threw, 'empty reference is rejected');
 }
+{ const L = require('../ligands.js');
+  const mk = pts => '\n  X\n\n' + String(pts.length).padStart(3) + String(pts.length - 1).padStart(3) + '  0  0  0  0  0  0  0  0999 V2000\n' + pts.map(p => p.map(v => v.toFixed(4).padStart(10)).join('') + ' C   0  0\n').join('') + pts.slice(1).map((_, i) => String(i + 1).padStart(3) + String(i + 2).padStart(3) + '  1  0\n').join('') + 'M  END\n$$$$\n';
+  const a = L.parseSDF(mk([[0, 0, 0], [1.5, 0, 0], [3, 0, 0]]))[0], b = L.parseSDF(mk([[3, 0, 0.5], [1.5, 0, 0.5], [0, 0, 0.5]]))[0];
+  ok(a.atoms.length === 3 && a.bonds.length === 2, 'SDF read');
+  ok(L.rmsd(a, a).rmsd === 0 && Math.abs(L.rmsd(a, b).rmsd - 0.5) < 1e-9, 'pose RMSD matches reversed atom order (symmetry)');
+  ok(L.rmsd(a, L.parseSDF(mk([[0, 0, 0], [1.5, 0, 0]]))[0]).error, 'different compounds are refused');
+  ok(L.grade(1.8) === 'good' && L.grade(2) === 'fair' && L.grade(2.3) === 'poor', 'RMSD tiers');
+}
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -11,7 +11,7 @@ function create(host, THREE, PDB, Cartoon, Surface) {
   scene.add(new T.AmbientLight(0xffffff, 0.62)); const dl = new T.DirectionalLight(0xffffff, 0.85); dl.position.set(0.4, 0.8, 1); scene.add(dl); const dl2 = new T.DirectionalLight(0xffffff, 0.25); dl2.position.set(-1, -0.4, -0.6); scene.add(dl2);
   const grp = new T.Group(), inner = new T.Group(); grp.add(inner); scene.add(grp);
   const st = { model: null, rep: 'cartoon', color: 'ss', lig: true, surf: null, surfMode: 'hydro', surfOn: false, opacity: 0.9, sel: null, dist: 100, rad: 30, pan: [0, 0], center: [0, 0, 0], spin: false, dirty: true, onPick: null };
-  let objs = [], ovObj = null, surfObj = null, selObj = null, lblObj = null, labels = true;
+  let objs = [], dockObj = null, ovObj = null, surfObj = null, selObj = null, lblObj = null, labels = true;
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const free = o => { o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) { if (x.material.map) x.material.map.dispose(); x.material.dispose(); } }); };
   const need = () => { st.dirty = true; };
@@ -117,6 +117,8 @@ function create(host, THREE, PDB, Cartoon, Surface) {
     st, load, rebuild, fit, resize, need, updateSel, applySurface,
     set(k, v) { st[k] = v; if (k === 'surfOn' || k === 'surfMode' || k === 'opacity') { if (k === 'opacity' && surfObj) { surfObj.material.opacity = v; surfObj.material.transparent = v < 0.99; surfObj.material.needsUpdate = true; need(); } else applySurface(); } else rebuild(); },
     select(r) { st.sel = r; updateSel(); if (r) { const a = r.at.CA; /* centre on the residue */ const c = st.center, p = new T.Vector3(a.x - c[0], a.y - c[1], a.z - c[2]).applyQuaternion(grp.quaternion); st.pan = [p.x, p.y]; place(); } need(); },
+    setDocked(items) { if (dockObj) { inner.remove(dockObj); free(dockObj); dockObj = null; } const vis = (items || []).filter(i => i.show);
+      if (vis.length) { const g = new T.Group(); for (const it of vis) g.add(stickMesh(it.atoms.filter(a => a.el !== 'H'), a => atomCol(a, it.color), 0.21)); dockObj = g; const c = st.center; inner.position.set(-c[0], -c[1], -c[2]); inner.add(g); } need(); },
     setSurface(s) { st.surf = s; applySurface(); }, spin(v) { st.spin = v; },
     modelCol, confCol, devCol,
     setOverlay(runs) { if (ovObj) { inner.remove(ovObj); free(ovObj); ovObj = null; } if (runs && runs.length) { const g = new T.Group(), geo = new T.CylinderGeometry(0.2, 0.2, 1, 6, 1, true), sph = new T.SphereGeometry(0.2, 6, 5), mat = new T.MeshPhongMaterial({ color: 0xe8e8e8, shininess: 20 }), up = new T.Vector3(0, 1, 0);

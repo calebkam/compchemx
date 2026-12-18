@@ -39,7 +39,7 @@ function show(key) {
   fillChains(); fillVis(); renderSeq(); renderStructure(); fillTemplate(); $('#vinfo').innerHTML = '<b>' + esc(s.name) + '</b>';
   if (S.tab === 'surf') surfLegend();
 }
-async function loadText(text, name) { try { const m = PDB.parse(text); m.title = m.title || name; setStructure('template', m, name); } catch (e) { toast('Could not read that file: ' + e.message); } }
+async function loadText(text, name) { try { S.docked = []; S.ref = ''; V.setDocked([]); const m = PDB.parse(text); m.title = m.title || name; setStructure('template', m, name); } catch (e) { toast('Could not read that file: ' + e.message); } }
 async function fetchId(id) {
   id = String(id || '').trim(); if (!id) { toast('Type a 4-character PDB ID first, for example 1IEP.'); return; }
   const btns = ['#b-fetch', '#e-fetch'].map($); btns.forEach(b => { b.disabled = true; b.dataset.t = b.textContent; b.textContent = 'Fetching...'; });
@@ -94,7 +94,48 @@ function renderStructure() {
   if (g.disulfides.length) h += '<p class="note">' + g.disulfides.map(d => esc(d.a + ' – ' + d.b)).join('; ') + '</p>';
   h += '<p class="note">Colour by hydrophobicity or charge above to see how the core and surface are built; the Surface tab shows the molecular surface.</p></div>';
   if (s.isModel) h += '<div class="sec"><h3>Homology model</h3><p class="note w">This is a comparative model built in the browser from a template. See the Homology tab for its limits.</p></div>';
-  $('#p-str').innerHTML = h;
+  $('#p-str').innerHTML = '<div id="dockbox" class="sec"></div>' + h; renderDock();
+}
+
+/* ---------- docked ligands (SDF) ---------- */
+S.docked = []; S.ref = '';
+const POSE_COL = [0xe8a33d, 0xd9528a, 0x8f6be0, 0x4fb3e8, 0x7ccf5a, 0xe86b3d];
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+const ION = new Set(['HOH', 'WAT', 'NA', 'CL', 'K', 'MG', 'ZN', 'CA', 'SO4', 'PO4', 'GOL', 'EDO']);
+function pdbLigs() { const m = cur() && cur().model; return (m && m.hets || []).filter(h => !ION.has(h.name) && h.atoms.filter(a => a.el !== 'H').length >= 6).map(h => ({ name: h.name + ' ' + h.chain + h.num, atoms: h.atoms.filter(a => a.el !== 'H') })); }
+function refList() { const L = [];
+  pdbLigs().forEach((h, i) => L.push({ key: 'pdb:' + i, label: h.name + ' (in the loaded structure)', mol: { atoms: h.atoms, bonds: Lig.perceive(h.atoms) } }));
+  S.docked.forEach((d, i) => L.push({ key: 'pose:' + i, label: d.name, mol: d })); return L; }
+function showDocked() { V.setDocked(S.docked.map(d => ({ atoms: d.atoms, color: d.color, show: d.show }))); }
+function addDocked(text, fname) {
+  if (!cur()) { toast('Load a protein first, then add the docked ligand.'); return; }
+  let rec; try { rec = Lig.parseSDF(text); } catch (e) { rec = []; }
+  if (!rec.length) { toast('No molecule found in ' + fname + '. Use an SDF or MOL file (V2000).'); return; }
+  const base = fname.replace(/\.[^.]+$/, '');
+  rec.forEach((r, i) => { const n = S.docked.length, sc = Lig.scoreOf(r.props); S.docked.push(Object.assign(r, { name: (r.name && r.name !== base ? r.name : base) + (rec.length > 1 ? ' #' + (i + 1) : ''), color: POSE_COL[n % POSE_COL.length], show: true, score: sc })); });
+  if (!S.ref) { const L = refList(); S.ref = (L.find(x => x.key.startsWith('pdb:')) || L[0] || {}).key || ''; }
+  showDocked(); renderDock(); toast('Added ' + rec.length + ' docked pose' + (rec.length > 1 ? 's' : '') + ' from ' + fname + '.');
+}
+function renderDock() {
+  const b = $('#dockbox'); if (!b) return;
+  let h = '<h3>Docked ligands <em>SDF</em></h3><div class="rowb"><button class="btn sm pri" id="d-add">Load docked ligand (SDF)</button>' + (S.docked.length ? '<button class="btn sm" id="d-clear">Remove all</button>' : '') + '<input type="file" id="d-file" accept=".sdf,.mol" multiple hidden></div>';
+  if (!S.docked.length) h += '<p class="note">Load the SDF written by Dock (or any docking program) to see the pose in the protein and compare it with a reference ligand. You can also drop the file onto the page.</p>';
+  else {
+    const L = refList(), ref = L.find(x => x.key === S.ref) || L[0];
+    h += '<div class="field"><label for="d-ref">Compare with (RMSD in the shared frame, no fitting)</label><select id="d-ref">' + L.map(x => '<option value="' + x.key + '"' + (ref && x.key === ref.key ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></div>';
+    h += '<table><thead><tr><th></th><th>Pose</th><th class="n">Score</th><th class="n">RMSD (Å)</th></tr></thead><tbody>';
+    S.docked.forEach((d, i) => { let cell = '';
+      if (ref && ref.key === 'pose:' + i) cell = '<span style="color:var(--muted)">reference</span>';
+      else if (ref) { const r = Lig.rmsd(d, ref.mol); if (r.error) cell = '<span title="' + esc(r.error) + '" style="color:var(--muted)">n/a</span>'; else { const g = Lig.grade(r.rmsd); cell = '<b style="color:' + (g === 'good' ? '#3fb36b' : g === 'fair' ? '#e3b341' : '#e5534b') + '" title="' + r.n + ' heavy atoms' + (r.capped ? ', symmetry search capped' : '') + '">' + r.rmsd.toFixed(2) + '</b>'; } }
+      h += '<tr><td><label class="chk" style="gap:4px"><input type="checkbox" data-i="' + i + '"' + (d.show ? ' checked' : '') + '><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + hex(d.color) + '"></i></label></td><td>' + esc(d.name) + '</td><td class="n">' + (d.score ? d.score.v : '') + '</td><td class="n">' + cell + '</td></tr>'; });
+    h += '</tbody></table><p class="note">RMSD is over heavy atoms, in place, with symmetry-equivalent atoms matched to give the lowest value. Green up to 1.8 Å, yellow 1.81 to 2.2 Å, red above 2.2 Å. Compounds that differ in atoms or bonding show n/a.</p>';
+  }
+  b.innerHTML = h;
+  $('#d-add').onclick = () => $('#d-file').click();
+  $('#d-file').onchange = async e => { for (const f of e.target.files) addDocked(await f.text(), f.name); e.target.value = ''; };
+  const c = $('#d-clear'); if (c) c.onclick = () => { S.docked = []; S.ref = ''; showDocked(); renderDock(); };
+  const r = $('#d-ref'); if (r) r.onchange = () => { S.ref = r.value; renderDock(); };
+  b.querySelectorAll('input[data-i]').forEach(x => x.onchange = () => { S.docked[+x.dataset.i].show = x.checked; showDocked(); });
 }
 
 /* ---------- tabs ---------- */
@@ -213,7 +254,7 @@ $('#b-ex2').onclick = example;
 const entry = open => { $('#vmsg').hidden = !open; $('#b-pclose').hidden = !(open && cur()); if (open) $('#pastebox').focus(); };
 $('#b-paste').onclick = () => entry(true); $('#b-pclose').onclick = () => entry(false);
 $('#b-load').onclick = () => { const t = $('#pastebox').value; if (!t.trim()) { toast('Paste the PDB text into the box first.'); return; } loadText(t, 'pasted structure'); $('#pastebox').value = ''; };
-document.addEventListener('dragover', e => e.preventDefault()); document.addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadText(await f.text(), f.name.replace(/\.[^.]+$/, '')); });
+document.addEventListener('dragover', e => e.preventDefault()); document.addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && /\.(sdf|mol)$/i.test(f.name)) { addDocked(await f.text(), f.name); return; } if (f) loadText(await f.text(), f.name.replace(/\.[^.]+$/, '')); });
 new MutationObserver(() => { if (cur()) { V.rebuild(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 window.__protein = { S, V, setStructure, example, loadText, computeSurface };
 })();
