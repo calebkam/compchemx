@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="draw">CCX Draw</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.9.2a" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.9.2b" type="image/svg+xml">
 <meta name="color-scheme" content="dark light">
-<script src="../shared/theme.js?v=0.9.2a"></script>
-<script src="../shared/dropzone.js?v=0.9.2a"></script>
-<script src="../shared/brand.js?v=0.9.2a"></script>
-<script src="../shared/versions.js?v=0.9.2a"></script>
+<script src="../shared/theme.js?v=0.9.2b"></script>
+<script src="../shared/dropzone.js?v=0.9.2b"></script>
+<script src="../shared/brand.js?v=0.9.2b"></script>
+<script src="../shared/versions.js?v=0.9.2b"></script>
 <script src="../shared/vendor/three.min.js"></script>
-<script src="../dock/chem.js?v=0.9.2a"></script>
+<script src="../dock/chem.js?v=0.9.2b"></script>
 <style>html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 </head>
 <body>
@@ -1236,13 +1236,14 @@ function editArrowLabel(o){const m={x:(o.p0.x+o.p1.x)/2,y:(o.p0.y+o.p1.y)/2};ope
 /* ---------- pointer interaction ---------- */
 const HINTS={lasso:'Drag a freehand loop around what you want to select. Hold Shift to add to the current selection.',select:'Click to select (click inside a ring to select the ring, then drag its round handle to rotate), drag to move, drag empty space to box-select. Double-click an atom or text to edit it.',hand:'Drag to pan the page.',erase:'Click or drag across objects to delete them.',
   bond:'Drag from an atom or empty space to draw a bond. Click a bond to change it, click an atom to extend the chain. Alt = free angle.',chain:'Drag to draw a zigzag chain; the number of bonds follows the drag.',
-  ring:'Click empty space, an atom (spiro) or a bond (fused) to place the ring. Hold and drag before releasing to rotate it (snaps every 15\u00b0, Alt = fine).',atom:'Click an atom to change its element, or click empty space to place one. Drag from an atom for a new bond.',
+  ring:'Click empty space, an atom (spiro) or a bond (fused) to place the ring. Hold and drag before releasing to rotate it (snaps every 15\u00b0, Alt = fine).',atom:'Click an atom to change its element, or click empty space to place one. With Carbon, click a bond to cycle it single, double, triple. Drag from an atom for a new bond.',
   deco:'Click an atom to add or change it.',arrow:'Drag from a lone pair, bond or atom to where the electrons go, or click the source and then the destination. Arrows stay attached to the structure. Shift flips the bow; drag the handles to re-attach or reshape.',
   rxn:'Drag to draw a reaction arrow. Double-click it afterwards to add conditions.',plus:'Click to place a plus sign between structures. Drag it afterwards to adjust.',note:'Click to place an annotation, or drag from an atom or bond to the spot where the note should sit; a leader line follows the atom. Use | for a new line.',text:'Click to add text. Use _2 for subscripts and ^+ for superscripts.',bracket:'Drag a box to bracket a structure.',tpl:'Click an atom to attach the group, or click empty space to place it.'};
 function hintFor(){return HINTS[tool==='bond'&&0?'bond':tool]||''}
 function setTool(t){tool=t;D=null;G=null;PEND=null;closeEditor(false);if(t!=='select'&&t!=='lasso')sel.clear();$('#hint').textContent=hintFor();svg.style.cursor=t==='select'?'default':t==='hand'?'grab':t==='erase'?'cell':'crosshair';syncRail();schedule()}
 
-function bondClick(bd){const st=bondStyle;
+function bondClick(bd,cyc){const st=bondStyle;
+  if(cyc||(st.o===1&&st.s==='p')){if(bd.s==='p'){bd.o=bd.o%3+1;return}bd.o=1;bd.s='p';return}
   if(st.s==='p'&&bd.s==='p'&&bd.o===st.o&&st.o<3){bd.o=bd.o+1}
   else if(st.o===1&&st.s!=='p'&&bd.s===st.s&&bd.o===1){const t=bd.a;bd.a=bd.b;bd.b=t}
   else if(st.o===3&&bd.o===3&&bd.s==='p'){bd.o=1}
@@ -1265,8 +1266,8 @@ svg.addEventListener('pointerdown',e=>{
     const rg=ringAt(P);if(rg){const ids=ringSelection(rg);if(e.shiftKey)ids.forEach(i=>sel.add(i));else sel=ids;D={k:'move',s:P,orig:snapshotPos(sel),moved:false,tg:null};flashHint('Ring selected. Drag the round handle to rotate it, or drag the ring to move it.');schedule();return}
     if(!e.shiftKey)sel=new Set();D={k:'marq',s:P};schedule();return}
   if(t==='erase'){D={k:'erase',n:0};const h=hit(P,['r','a','x','k','b']);if(h){del([h.id]);D.n++;schedule()}return}
-  if(t==='bond'||t==='atom'){const h=hit(P,t==='bond'?['a','b']:['a']);
-    if(h&&h.t==='b'){D={k:'bclick',id:h.id,s:P};return}
+  if(t==='bond'||t==='atom'){const cc=t==='atom'&&curEl==='C'&&!isCust(curEl),h=hit(P,t==='bond'||cc?['a','b']:['a']);
+    if(h&&h.t==='b'){D={k:'bclick',id:h.id,s:P,cyc:cc};return}
     D={k:'bond',a:h?S.o[h.id]:null,s:h?P:gs(P),moved:false,alt:e.altKey};return}
   if(t==='lasso'){if(!e.shiftKey)sel=new Set();D={k:'lasso',pts:[{x:P.x,y:P.y}]};schedule();return}
   if(t==='chain'){const h=hit(P,['a']);D={k:'chain',a:h?S.o[h.id]:null,s:h?{x:S.o[h.id].x,y:S.o[h.id].y}:gs(P),flip:e.shiftKey};return}
@@ -1360,7 +1361,7 @@ svg.addEventListener('pointerup',e=>{const P=toWorld(e),d=D;D=null;svg.style.cur
     if(d.tgt){o.tgt={x:d.tgt.x,y:d.tgt.y};if(d.tgt.aid)o.tgt.aid=d.tgt.aid;if(d.tgt.bid)o.tgt.bid=d.tgt.bid}
     sel=new Set([id]);editText(o,true);return}
   if(d.k==='erase'){if(d.n)commit();return}
-  if(d.k==='bclick'){bondClick(S.o[d.id]);commit();return}
+  if(d.k==='bclick'){bondClick(S.o[d.id],d.cyc);commit();return}
   if(d.k==='bond'){const el=tool==='atom'?curEl:'C';let a=d.a;
     if(!d.moved){
       if(tool==='atom'){if(a){if(a.el!==curEl||a.custom!==isCust(curEl)){setLabel(a,curEl);a.show=true;commit()}}else{addAtom(d.s.x,d.s.y,curEl,{show:true,custom:isCust(curEl)});commit()}return}
@@ -2303,6 +2304,6 @@ $('#al-line').onclick=lineUp;
   window.addEventListener('resize',schedule);
 })();
 </script>
-<script src="../shared/nav.js?v=0.9.2a"></script>
+<script src="../shared/nav.js?v=0.9.2b"></script>
 </body>
 </html>
