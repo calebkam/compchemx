@@ -42,9 +42,9 @@ const A = {
   step: 'draw', ligs: [], sel: null, nextId: 1, live: { comps: [], err: '' }, imported: 0,
   recAtoms: null, recName: '', chains: [], selChains: new Set(), hets: [], keepHet: new Set(), rec: null, pockets: [], pocketSel: -1,
   box: null, boxMode: 'auto', example: null, results: {}, running: false, cancel: false, progress: null, log: [], pose: { id: null, mode: 0 },
-  vw: { inter: true, H: true, trace: true, box: true, key: true, surf: false, only: false, surfMode: 'elem' }, keyRes: new Map(), keyNear: new Set(), keyOff: new Set(), keyDist: 4, posePts: null, viewer: null, viewerErr: '', busy: '',
+  vw: { inter: true, H: true, trace: true, box: true, key: true, surf: false, only: false, ov: false, surfMode: 'elem' }, keyRes: new Map(), keyNear: new Set(), keyOff: new Set(), keyDist: 4, posePts: null, viewer: null, viewerErr: '', busy: '',
   natives: [], check: null,
-  o: { selfFirst: false, scMeasure: 'rmsd', runs: 32, effort: 1, modes: 9, rangeKJ: 12.6, spacing: 0.375, sd: 100, cg: 10, step: 0.02, conf: 10, conv: true }
+  o: { selfFirst: false, scMeasure: 'rmsd', runs: 32, effort: 1, repeat: 1, modes: 9, rangeKJ: 12.6, spacing: 0.375, sd: 100, cg: 10, step: 0.02, conf: 10, conv: true }
 };
 const sel = () => A.ligs.find(l => l.id === A.sel) || null;
 /* Ligand selector text: "Compound X - name", X = position in the library. The stored name stays editable and is shown without any "Compound N" prefix. */
@@ -288,9 +288,16 @@ async function runDocking() {
       const { l, d } = ligs[k]; A.progress.i = k; A.progress.name = ligLabel(l); A.progress.lig = 0; prog(); const t1 = performance.now();
       log(ligLabel(l) + ': ' + d.nh + ' heavy atoms, ' + d.nt + ' rotatable bonds');
       let lm = -1;
-      const res = await Dock.dockLigand(d, G, { runs: A.o.runs, effort: A.o.effort, modes: A.o.modes, range: A.o.rangeKJ / 4.184, seed: (A.check ? A.check.fin.seed : 1) + k }, { progress: f => { A.progress.lig = f; prog(); conProgress(f); const m = Math.floor(f * 5); if (m > lm) { lm = m; log('  ' + ligLabel(l) + ' search ' + Math.round(f * 100) + '%'); } }, cancelled: () => A.cancel });
+      const reps = Math.max(1, A.o.repeat | 0), seeds = []; let res = null;
+      for (let q = 0; q < reps; q++) {
+        const r1 = await Dock.dockLigand(d, G, { runs: A.o.runs, effort: A.o.effort, modes: A.o.modes, range: A.o.rangeKJ / 4.184, seed: (A.check ? A.check.fin.seed : 1) + k + q * 1000 }, { progress: f => { const g = (q + f) / reps; A.progress.lig = g; prog(); conProgress(g); const m = Math.floor(g * 5); if (m > lm) { lm = m; log('  ' + ligLabel(l) + ' search ' + Math.round(g * 100) + '%'); } }, cancelled: () => A.cancel });
+        seeds.push(r1.modes[0].kcal); if (reps > 1) log('  seed ' + (q + 1) + ' of ' + reps + ': best ' + r1.modes[0].kcal.toFixed(2) + ' kcal/mol');
+        if (!res || r1.modes[0].kcal < res.modes[0].kcal) res = r1;
+      }
       l.dock = d; res.modes.forEach(m => { m.inter = Dock.interactions(d, A.rec, m.pos); if (l.ref) m.rmsdRef = Dock.symRmsd(d, m.pos, l.ref); });
-      A.results[l.id] = { modes: res.modes, nrot: res.nrot, time: (performance.now() - t1) / 1000, runs: res.runs, steps: res.steps };
+      const sd = seeds.length > 1 ? { n: seeds.length, scores: seeds, best: Math.min(...seeds), mean: seeds.reduce((a, b) => a + b, 0) / seeds.length, spread: Math.max(...seeds) - Math.min(...seeds) } : null;
+      if (sd) { sd.sd = Math.sqrt(seeds.reduce((a, b) => a + (b - sd.mean) ** 2, 0) / (seeds.length - 1)); clog('  seeds: best ' + sd.best.toFixed(2) + ', mean ' + sd.mean.toFixed(2) + ', SD ' + sd.sd.toFixed(2) + ', spread ' + sd.spread.toFixed(2) + ' kcal/mol' + (sd.spread > 0.2 ? '. Not converged: raise the effort.' : '. Converged.'), sd.spread > 0.2 ? 'err' : 'ok'); }
+      A.results[l.id] = { modes: res.modes, nrot: res.nrot, time: (performance.now() - t1) / 1000, runs: res.runs, steps: res.steps, seeds: sd, robust: Dock.rescoreRobust(res.modes, res.nrot), settings: { runs: A.o.runs, effort: A.o.effort, repeat: reps, spacing: A.o.spacing, rangeKJ: A.o.rangeKJ, modes: A.o.modes } };
       const b = res.modes[0]; log('  best ' + f1(b.kJ) + ' kJ/mol (' + b.kcal.toFixed(2) + ' kcal/mol), ' + res.modes.length + ' modes, ' + A.results[l.id].time.toFixed(1) + ' s' + (b.rmsdRef != null ? ', RMSD to crystal ' + b.rmsdRef.toFixed(2) + ' Å' : ''));
       A.pose = { id: l.id, mode: 0 }; conProgress(-1); log('  rendering ' + res.modes.length + ' pose images...');
       for (let m = 0; m < res.modes.length; m++) { showPose(l, res.modes[m], true); res.modes[m].img = A.viewer.snapshot(336, 252); await tick(); }
@@ -422,6 +429,7 @@ function drawSurface(V) {
     if (V.layers.surf) V.layers.surf.__key = key; const tt = $('#toast'); if (tt) tt.hidden = true;
   }, 30);
 }
+const OVC = [0xe8a33d, 0x4fb3e8, 0x7ccf5a, 0xd9528a, 0x8f6be0, 0xe86b3d, 0x39c5a8, 0xb0b0b0];
 function molSticks(V, name, mol, pos, opt = {}) {
   const el = mol.atoms.map(a => a.el), bonds = []; mol.bonds.forEach(b => bonds.push(b.a, b.b));
   V.sticks(name, { pos, el, bonds, carbon: opt.carbon ?? accentHex(), ball: opt.ball ?? 0.3, stick: opt.stick ?? 0.14, skip: A.vw.H ? null : (i => el[i] === 'H') });
@@ -445,6 +453,8 @@ function showPose(l, m, quiet) {
   A.posePts = hp; V.clearLayer('box'); V.clearLayer('pts'); V.clearLayer('ref');
   const only = !quiet && onlyOn(); if (A.vw.trace && !V.layers.trace) V.trace('trace', A.rec); const surfOn = !quiet && A.vw.surf; V.show('trace', A.vw.trace && !only && !surfOn);
   if (only || surfOn) V.clearLayer('pocket'); else recSticks(V, 'pocket', residuesNear(hp, 5.5)); molSticks(V, 'lig', mol, pos);
+  for (let q = 0; q < 8; q++) V.clearLayer('ov' + q);
+  if (!quiet && A.vw.ov && l.id !== 'selfcheck') { let q = 0; for (const l2 of A.ligs) { const r2 = A.results[l2.id]; if (!r2 || !l2.dock || q >= 8) continue; const m2 = r2.modes[0]; if (m2 === m) continue; molSticks(V, 'ov' + q, l2.dock.mol, m2.pos, { carbon: OVC[q], ball: 0.22, stick: 0.1 }); q++; } }
   if (l.id === 'selfcheck' && l.ref) { const rp = new Float32Array(l.ref.length * 3); l.ref.forEach((p, i) => { rp[3*i] = p[0]; rp[3*i+1] = p[1]; rp[3*i+2] = p[2]; }); molSticks(V, 'ref', mol, rp, { carbon: dark() ? 0xe6e6e6 : 0x3a3a3a, ball: 0.1, stick: 0.055 }); }
   if (quiet) V.clearLayer('surf'); else drawSurface(V);
   const IL = A.vw.inter ? (m.inter.list || []) : [], seg = t => IL.filter(x => x.type === t).map(x => [x.p1, x.p2]);
@@ -465,10 +475,10 @@ function refreshView() {
   if (draw) return;
   const V = ensureViewer(); if (!V) { empty.hidden = false; empty.textContent = A.viewerErr; return; } V.dark = dark(); V.resize();
   const tb = (t, fn, on) => h('button', { cls: 'btn sm' + (on ? ' pri' : ''), text: t, on: { click: fn } });
-  tools.append(tb('Reset view', () => { V.resetRotation(); refreshView(); }), tb('H', () => { A.vw.H = !A.vw.H; refreshView(); }, A.vw.H), ...(A.step === 'res' ? [tb('Interactions', () => { A.vw.inter = !A.vw.inter; refreshView(); }, A.vw.inter)] : []), tb('Protein', () => { A.vw.trace = !A.vw.trace; refreshView(); }, A.vw.trace), tb('Box', () => { A.vw.box = !A.vw.box; refreshView(); }, A.vw.box), ...(A.rec ? [...(A.vw.surf ? [h('span', { cls: 'chip', text: 'Cut' }), h('input', { type: 'range', min: -12, max: 60, step: 0.5, value: V.cut, title: 'Cut into the surface (slide right for no cut)', 'aria-label': 'Surface cut depth', style: 'width:84px;accent-color:var(--accent)', on: { input: e => { V.cut = +e.target.value; V.dirty = true; } } })] : []), tb('Surface', () => { A.vw.surf = !A.vw.surf; refreshView(); }, A.vw.surf), ...(A.vw.surf ? [tb('Colour: ' + SURF_MODES.find(x => x[0] === A.vw.surfMode)[1], () => { const i = SURF_MODES.findIndex(x => x[0] === A.vw.surfMode); A.vw.surfMode = SURF_MODES[(i + 1) % 3][0]; refreshView(); }, false)] : []), tb('Selected only', () => { if (!effectiveKeys().eff.size) { toast('Highlight some residues first.'); return; } A.vw.only = !A.vw.only; refreshView(); }, A.vw.only), tb('Key', () => { A.vw.key = !A.vw.key; refreshView(); }, A.vw.key)] : []),
+  tools.append(tb('Reset view', () => { V.resetRotation(); refreshView(); }), tb('H', () => { A.vw.H = !A.vw.H; refreshView(); }, A.vw.H), ...(A.step === 'res' ? [tb('Interactions', () => { A.vw.inter = !A.vw.inter; refreshView(); }, A.vw.inter), tb('Overlay', () => { A.vw.ov = !A.vw.ov; refreshView(); if (A.vw.ov) { const o = A.ligs.filter(q => A.results[q.id] && !(A.pose && q.id === A.pose.id)); toast(o.length ? 'Overlay: best pose of ' + o.map((q, i) => ligLabel(q) + ' (' + ['orange', 'blue', 'green', 'pink', 'purple', 'red-orange', 'teal', 'grey'][i] + ')').join(', ') + '.' : 'Dock a second compound to overlay poses.'); } }, A.vw.ov)] : []), tb('Protein', () => { A.vw.trace = !A.vw.trace; refreshView(); }, A.vw.trace), tb('Box', () => { A.vw.box = !A.vw.box; refreshView(); }, A.vw.box), ...(A.rec ? [...(A.vw.surf ? [h('span', { cls: 'chip', text: 'Cut' }), h('input', { type: 'range', min: -12, max: 60, step: 0.5, value: V.cut, title: 'Cut into the surface (slide right for no cut)', 'aria-label': 'Surface cut depth', style: 'width:84px;accent-color:var(--accent)', on: { input: e => { V.cut = +e.target.value; V.dirty = true; } } })] : []), tb('Surface', () => { A.vw.surf = !A.vw.surf; refreshView(); }, A.vw.surf), ...(A.vw.surf ? [tb('Colour: ' + SURF_MODES.find(x => x[0] === A.vw.surfMode)[1], () => { const i = SURF_MODES.findIndex(x => x[0] === A.vw.surfMode); A.vw.surfMode = SURF_MODES[(i + 1) % 3][0]; refreshView(); }, false)] : []), tb('Selected only', () => { if (!effectiveKeys().eff.size) { toast('Highlight some residues first.'); return; } A.vw.only = !A.vw.only; refreshView(); }, A.vw.only), tb('Key', () => { A.vw.key = !A.vw.key; refreshView(); }, A.vw.key)] : []),
     tb('Save image', async () => { const u = V.snapshot(1600, snapH(1600)); saveFile(cpName('dock').toLowerCase().replace(/\W+/g, '-') + '.png', await dataUrlBlob(u)); }));
   if (A.step === 'model') {
-    ['trace', 'pocket', 'box', 'pts', 'hb', 'hy', 'pp', 'hl', 'hires', 'hilbl', 'ref'].forEach(n => V.clearLayer(n)); const l = sel();
+    ['trace', 'pocket', 'box', 'pts', 'hb', 'hy', 'pp', 'hl', 'hires', 'hilbl', 'ref', 'ov0', 'ov1', 'ov2', 'ov3', 'ov4', 'ov5', 'ov6', 'ov7'].forEach(n => V.clearLayer(n)); const l = sel();
     if (!l || !l.mol) { V.clearLayer('lig'); empty.hidden = false; empty.textContent = l ? 'Convert the structure to 3D to see it here.' : 'Add a structure from the Draw step.'; return; }
     const pos = molPos(l.mol); molSticks(V, 'lig', l.mol, pos); const c = [0, 1, 2].map(q => { let s = 0; for (let i = 0; i < l.mol.atoms.length; i++) s += pos[3*i+q]; return s / l.mol.atoms.length; });
     let r = 0; for (let i = 0; i < l.mol.atoms.length; i++) r = Math.max(r, Math.hypot(pos[3*i]-c[0], pos[3*i+1]-c[1], pos[3*i+2]-c[2])); V.frame(c, r + 2);
@@ -476,7 +486,7 @@ function refreshView() {
     return;
   }
   if (A.step === 'rec' || A.step === 'dock') {
-    ['lig', 'hb', 'hy', 'pp', 'hl', 'hires', 'hilbl'].forEach(n => V.clearLayer(n)); if (!A.rec) { ['trace', 'pocket', 'box', 'pts', 'ref', 'key', 'keylbl', 'surf'].forEach(n => V.clearLayer(n)); empty.hidden = false; empty.textContent = 'Load a target to see it here.'; return; }
+    ['lig', 'hb', 'hy', 'pp', 'hl', 'hires', 'hilbl', 'ov0', 'ov1', 'ov2', 'ov3', 'ov4', 'ov5', 'ov6', 'ov7'].forEach(n => V.clearLayer(n)); if (!A.rec) { ['trace', 'pocket', 'box', 'pts', 'ref', 'key', 'keylbl', 'surf'].forEach(n => V.clearLayer(n)); empty.hidden = false; empty.textContent = 'Load a target to see it here.'; return; }
     if (!V.layers.trace || V.layers.trace.__rec !== A.rec) { V.trace('trace', A.rec); V.layers.trace.__rec = A.rec; } V.show('trace', A.vw.trace && !onlyOn() && !A.vw.surf);
     const b = A.box, idx = []; for (let i = 0; i < A.rec.n; i++) { let ok = true; for (let q = 0; q < 3; q++) if (Math.abs(A.rec.X[3*i+q] - b.c[q]) > b.s[q] / 2 + 1) { ok = false; break; } if (ok) idx.push(i); }
     if (onlyOn() || A.vw.surf) V.clearLayer('pocket'); else recSticks(V, 'pocket', idx);
@@ -490,7 +500,7 @@ function refreshView() {
   }
   if (A.step === 'res') {
     const l = ligOf(A.pose.id), r = l && resOf(A.pose.id);
-    if (!r) { ['lig', 'pocket', 'hb', 'hy', 'pp', 'hl', 'hires', 'hilbl', 'trace', 'box', 'pts', 'ref', 'key', 'keylbl', 'surf'].forEach(n => V.clearLayer(n)); empty.hidden = false; empty.textContent = 'Run a docking to see poses here.'; return; }
+    if (!r) { ['ov0', 'ov1', 'ov2', 'ov3', 'ov4', 'ov5', 'ov6', 'ov7', 'lig', 'pocket', 'hb', 'hy', 'pp', 'hl', 'hires', 'hilbl', 'trace', 'box', 'pts', 'ref', 'key', 'keylbl', 'surf'].forEach(n => V.clearLayer(n)); empty.hidden = false; empty.textContent = 'Run a docking to see poses here.'; return; }
     showPose(l, r.modes[A.pose.mode] || r.modes[0]);
   }
 }
@@ -651,7 +661,11 @@ function panelDockMain() {
   const o = A.o, num = (lab, key, min, max, step, conv) => h('div', { cls: 'row' }, h('label', { text: lab }), h('input', { type: 'number', min, max, step, value: o[key], disabled: A.running, on: { change: e => { o[key] = Math.max(min, Math.min(max, +e.target.value || o[key])); e.target.value = o[key]; } } }));
   box.append(h('div', { cls: 'sec' }, h('h3', { text: 'Compounds to dock' }), libraryList({ check: true, del: false }), A.ligs.some(l => l.state === '2d') ? h('p', { cls: 'note', text: 'Compounds still in 2D are converted to 3D automatically. Minimise them first for better input geometry.' }) : null));
   box.append(h('div', { cls: 'sec' }, h('h3', { text: 'Search' }), num('Exhaustiveness', 'runs', 1, 256, 1), h('div', { cls: 'row' }, h('label', { text: 'Effort' }), h('select', { disabled: A.running, 'aria-label': 'Search effort', on: { change: e => { o.effort = +e.target.value; } } }, ...[[0.5, 'Quick'], [1, 'Standard'], [3, 'Thorough'], [8, 'Exhaustive']].map(([v, t]) => h('option', { value: v, text: t, selected: o.effort === v })))),
-    num('Poses to keep', 'modes', 1, 20, 1), num('Energy range (kJ/mol)', 'rangeKJ', 1, 40, 0.5), h('div', { cls: 'row' }, h('label', { text: 'Grid spacing' }), h('select', { disabled: A.running, 'aria-label': 'Grid spacing', on: { change: e => { o.spacing = +e.target.value; } } }, ...[[0.375, '0.375 Å (finer)'], [0.5, '0.5 Å'], [0.75, '0.75 Å (faster)']].map(([v, t]) => h('option', { value: v, text: t, selected: o.spacing === v })))),
+    num('Poses to keep', 'modes', 1, 20, 1), num('Energy range (kJ/mol)', 'rangeKJ', 1, 40, 0.5),
+    h('p', { cls: 'note', text: 'The energy range only limits which poses are listed: those within this many kJ/mol of the best (12.6 kJ/mol is 3 kcal/mol, the Vina default). It does not change the search or the scores.' }),
+    h('div', { cls: 'row' }, h('label', { text: 'Repeat with different seeds' }), h('select', { disabled: A.running, 'aria-label': 'Repeat the search with different random seeds', on: { change: e => { o.repeat = +e.target.value; } } }, ...[[1, 'Off'], [2, '2 (convergence check)'], [3, '3'], [5, '5']].map(([v, t]) => h('option', { value: v, text: t, selected: o.repeat === v })))),
+    h('p', { cls: 'note', text: 'Repeats the whole search and keeps the best result. The spread of the best scores shows whether the search has converged. If it is over 0.2 kcal/mol, raise the effort. This multiplies the run time.' }),
+    h('div', { cls: 'row' }, h('button', { cls: 'btn sm', type: 'button', disabled: A.running, title: 'Exhaustiveness 8, 9 poses, 3 kcal/mol range, 0.375 Å grid, one seed: the AutoDock Vina defaults, for comparing with Vina or PyRx runs', text: 'Use Vina defaults', on: { click: () => { Object.assign(o, { runs: 8, effort: 1, repeat: 1, modes: 9, rangeKJ: 12.6, spacing: 0.375 }); renderPanel(); toast('Search settings set to the AutoDock Vina defaults.'); } } })), h('div', { cls: 'row' }, h('label', { text: 'Grid spacing' }), h('select', { disabled: A.running, 'aria-label': 'Grid spacing', on: { change: e => { o.spacing = +e.target.value; } } }, ...[[0.375, '0.375 Å (finer)'], [0.5, '0.5 Å'], [0.75, '0.75 Å (faster)']].map(([v, t]) => h('option', { value: v, text: t, selected: o.spacing === v })))),
     h('p', { cls: 'note', text: 'Exhaustiveness is the number of independent Monte Carlo runs. Each run takes more steps for compounds with more rotatable bonds.' })));
   if (A.running) {
     box.append(h('div', { cls: 'sec' }, h('p', { id: 'pg-txt', cls: 'sub' }), h('div', { cls: 'bar', 'aria-label': 'Grid maps' }, h('i', { id: 'pg-grid' })), h('div', { cls: 'bar', 'aria-label': 'Docking' }, h('i', { id: 'pg-lig' })), h('button', { cls: 'btn wide', text: 'Cancel', on: { click: () => { A.cancel = true; } } })));
@@ -877,6 +891,33 @@ function selfCheckCard() {
     c.pass ? null : h('p', { cls: 'warn', style: 'margin-top:6px', text: 'All three attempts stayed above the limit. Typical causes: wrong protonation or missing waters or cofactors in the target, a box that is too small, or a ligand that is not the one in this structure.' })));
   return sec;
 }
+const sg = v => (v >= 0 ? '+' : '\u2212') + Math.abs(v).toFixed(2);
+function seedCard(l) {
+  const r = A.results[l.id], sd = r.seeds; if (!sd) return null; const bad = sd.spread > 0.2;
+  return h('div', { cls: 'sec' }, h('h3', { text: 'Search repeats · ' + sd.n + ' seeds' }),
+    h('div', { cls: 'sub', style: 'white-space:normal', text: 'Best of each seed (kcal/mol): ' + sd.scores.map(v => v.toFixed(2)).join(', ') + '. Mean ' + sd.mean.toFixed(2) + ', SD ' + sd.sd.toFixed(2) + ', spread ' + sd.spread.toFixed(2) + '.' }),
+    h('p', { cls: 'note ' + (bad ? 'w' : ''), text: bad ? 'The seeds disagree by more than 0.2 kcal/mol, so the search has not converged. Raise the effort (Exhaustive) and run again.' : 'The seeds agree within 0.2 kcal/mol, so the best score is converged. Poses shown are from the best seed.' }));
+}
+function breakdownCard(l, m) {
+  const b = m.bd, K = [['gauss1', 'g1', 'tight attraction'], ['gauss2', 'g2', 'broad attraction'], ['repulsion', 'rep', 'steric clash'], ['hydrophobic', 'hyd', 'hydrophobic contact'], ['H-bond', 'hb', 'donor to acceptor']];
+  const f = v => (v >= 0 ? '' : '\u2212') + Math.abs(v).toFixed(2), sec = h('div', { cls: 'sec' }, h('h3', { text: 'Score breakdown · pose ' + m.rank }));
+  sec.append(h('table', { cls: 'cmptab' }, h('thead', {}, h('tr', {}, h('th', { text: 'Term' }), h('th', { cls: 'num', text: 'Sum' }), h('th', { cls: 'num', text: 'Weight' }), h('th', { cls: 'num', text: 'kcal/mol' }))),
+    h('tbody', {}, ...K.map(([n, k, t]) => h('tr', { title: t }, h('td', { text: n }), h('td', { cls: 'num', text: b.u[k].toFixed(2) }), h('td', { cls: 'num', text: Dock.W[k].toString() }), h('td', { cls: 'num', text: f(b[k]) }))),
+      h('tr', { cls: 'sel' }, h('td', { text: 'Inter-molecular' }), h('td', {}), h('td', {}), h('td', { cls: 'num', text: f(b.inter) })),
+      h('tr', {}, h('td', { text: 'Intra-molecular' }), h('td', {}), h('td', {}), h('td', { cls: 'num', text: f(b.intra) })),
+      h('tr', {}, h('td', { text: 'Intra, unbound reference' }), h('td', {}), h('td', {}), h('td', { cls: 'num', text: f(-b.intraRef) })),
+      h('tr', {}, h('td', { text: 'Rotatable bonds ' + b.nrot }), h('td', { text: '1 + ' + Dock.W.rot + ' × ' + b.nrot }), h('td', {}), h('td', { cls: 'num', text: '÷ ' + b.div.toFixed(4) })),
+      h('tr', { cls: 'sel' }, h('td', { text: 'Reported score' }), h('td', {}), h('td', {}), h('td', { cls: 'num', text: f(m.kcal) })))));
+  sec.append(h('p', { cls: 'note', text: 'Reported score = (inter + intra − intra of the unbound reference) ÷ (1 + weight × rotatable bonds). The raw energy before the rotor division is ' + f(b.inter + b.intra - b.intraRef) + ' kcal/mol, which is the number to compare between compounds with different rotor counts.' }));
+  return sec;
+}
+function robustCard(l, m) {
+  const r = A.results[l.id], rb = r.robust; if (!rb) return null; const top = rb.reduce((bi, x, i) => x.top1 > rb[bi].top1 ? i : bi, 0), mine = m ? rb[r.modes.indexOf(m)] : null;
+  const sec = h('div', { cls: 'sec' }, h('h3', { text: 'Ranking check · weights varied ±30%' }));
+  sec.append(h('div', { cls: 'sub', style: 'white-space:normal', text: 'Pose ' + r.modes[0].rank + ' (best score) stays first in ' + Math.round(rb[0].top1 * 100) + '% of 200 re-weightings of the five terms' + (top !== 0 ? '. Pose ' + r.modes[top].rank + ' comes first most often (' + Math.round(rb[top].top1 * 100) + '%).' : '.') + (mine && m !== r.modes[0] ? ' This pose: mean rank ' + mine.meanRank.toFixed(1) + ', first in ' + Math.round(mine.top1 * 100) + '%.' : '') }));
+  sec.append(h('p', { cls: 'note', text: 'A pose that stays first when the weights change is ranked on its geometry, not on a lucky balance of terms. A pose that often loses the top spot has a score that depends on the exact weights, so treat the ordering of those poses as uncertain. The intra-molecular term and rotor penalty are held fixed.' }));
+  return sec;
+}
 function panelRes() {
   const box = h('div', { cls: 'sec' }); box.append(h('h2', { text: 'Docking results' }));
   box.append(selfCheckBanner());
@@ -896,10 +937,11 @@ function panelRes() {
     l = A.ligs.find(q => q.id === A.pose.id && A.results[q.id]) || done[0]; const r = A.results[l.id];
     box.append(h('div', { cls: 'sec' }, h('h3', { text: ligLabel(l) + ' · ' + r.modes.length + ' poses' }), h('div', { cls: 'modes' }, ...r.modes.map((q, k) => h('div', { cls: 'mode' + (k === A.pose.mode && A.pose.id === l.id ? ' on' : ''), on: { click: () => { A.pose = { id: l.id, mode: k }; renderPanel(); showPose(l, q); } } },
       q.img ? h('img', { src: q.img, alt: 'Pose ' + q.rank + ' in the binding pocket' }) : h('div'),
-      h('div', {}, h('div', { cls: 'aff' }, uTxt(q), h('small', { text: uName() })), h('div', { cls: 'sub', text: 'Pose ' + q.rank + ' · ' + uAlt(q) }),
+      h('div', {}, h('div', { cls: 'aff' }, uTxt(q), h('small', { text: uName() })), h('div', { cls: 'sub', text: 'Pose ' + q.rank + ' · ' + uAlt(q) + (q.cluster ? ' · cluster ' + q.cluster : '') }),
         h('div', { cls: 'sub', text: q.inter.hbonds.length + ' H-bonds · ' + q.inter.hydRes + ' hydrophobic · ' + q.inter.pipi + ' π–π' + (q.rmsdRef != null ? ' · RMSD to crystal ' + q.rmsdRef.toFixed(2) + ' Å' : '') })))))));
     m = r.modes[A.pose.id === l.id ? A.pose.mode : 0] || r.modes[0];
   }
+  if (!onChk && l && A.results[l.id]) { const sc = seedCard(l), bk = m && m.bd ? breakdownCard(l, m) : null, rb = robustCard(l, m); if (sc) box.append(sc); if (bk) box.append(bk); if (rb) box.append(rb); }
   if (m) box.append(interactionsCard(m));
   if (m && m.inter.contacts.length) box.append(h('div', { cls: 'sec' }, h('h3', { text: 'Residues within 4.2 Å' }), h('p', { cls: 'sub', style: 'white-space:normal', text: m.inter.contacts.map(c => c.res + c.resi).join('  ') })));
   if (!onChk) box.append(propsCard(l));
@@ -922,8 +964,8 @@ function complexPDB(l, m) {
   return s + 'TER\n' + Chem.toPDB(poseMol(l, m), 'LIG', 'L', 1).replace(/^HETATM(.{5})/gm, (q, n) => 'HETATM' + String(+n + k).padStart(5)).replace(/^CONECT.*\n/gm, '');
 }
 function exportCSV() {
-  const rows = [['ligand', 'pose', 'affinity_kJ_per_mol', 'affinity_kcal_per_mol', 'hbonds', 'hydrophobic_contacts', 'rmsd_to_reference_A', 'MW', 'MLOGP', 'TPSA', 'HBD', 'HBA', 'rotatable_bonds', 'ESOL_logS', 'lipinski_violations']];
-  for (const l of A.ligs) { const r = A.results[l.id]; if (!r) continue; r.modes.forEach(m => rows.push([ligLabel(l), m.rank, m.kJ.toFixed(2), m.kcal.toFixed(3), m.inter.hbonds.length, m.inter.hydrophobic, m.rmsdRef != null ? m.rmsdRef.toFixed(2) : '', ...(() => { const P = ligProps(l); return P && !P.error ? [P.mw.toFixed(2), P.logp.toFixed(2), P.tpsa.toFixed(1), P.hbd, P.hba, P.rb, P.logs.toFixed(2), P.lipinski.violations] : ['', '', '', '', '', '', '', '']; })()])); }
+  const rows = [['ligand', 'pose', 'affinity_kJ_per_mol', 'affinity_kcal_per_mol', 'hbonds', 'hydrophobic_contacts', 'rmsd_to_reference_A', 'MW', 'MLOGP', 'TPSA', 'HBD', 'HBA', 'rotatable_bonds', 'ESOL_logS', 'lipinski_violations', 'cluster', 'inter_kcal', 'intra_kcal', 'intra_ref_kcal', 'rotor_divisor', 'gauss1_kcal', 'gauss2_kcal', 'repulsion_kcal', 'hydrophobic_kcal', 'hbond_kcal', 'top1_fraction_reweighted', 'exhaustiveness', 'effort', 'seeds', 'grid_spacing', 'energy_range_kJ', 'poses_kept', 'seed_spread_kcal']];
+  for (const l of A.ligs) { const r = A.results[l.id]; if (!r) continue; r.modes.forEach(m => rows.push([ligLabel(l), m.rank, m.kJ.toFixed(2), m.kcal.toFixed(3), m.inter.hbonds.length, m.inter.hydrophobic, m.rmsdRef != null ? m.rmsdRef.toFixed(2) : '', ...(() => { const P = ligProps(l); return P && !P.error ? [P.mw.toFixed(2), P.logp.toFixed(2), P.tpsa.toFixed(1), P.hbd, P.hba, P.rb, P.logs.toFixed(2), P.lipinski.violations] : ['', '', '', '', '', '', '', '']; })(), ...(() => { const b = m.bd, st = r.settings || {}, rb = r.robust ? r.robust[r.modes.indexOf(m)] : null, f = (v, n = 3) => v == null ? '' : v.toFixed(n); return [m.cluster || '', b ? f(b.inter) : '', b ? f(b.intra) : '', b ? f(b.intraRef) : '', b ? b.div.toFixed(4) : '', b ? f(b.g1) : '', b ? f(b.g2) : '', b ? f(b.rep) : '', b ? f(b.hyd) : '', b ? f(b.hb) : '', rb ? rb.top1.toFixed(2) : '', st.runs ?? '', st.effort ?? '', st.repeat ?? '', st.spacing ?? '', st.rangeKJ ?? '', st.modes ?? '', r.seeds ? r.seeds.spread.toFixed(3) : '']; })()])); }
   saveFile('docking_results.csv', rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n'));
 }
 

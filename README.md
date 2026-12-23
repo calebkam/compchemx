@@ -8,7 +8,7 @@ Browser-based chemistry tools. Static files only: no build step, no server code,
 |---|---|---|
 | Home | `index.html` | Landing page with a card for each tool |
 | CCX Draw | `draw/` | 2D chemical structure editor: offline IUPAC names, SMILES in and out, 3D view |
-| CCX Dock | `dock/` | Draw → 3D → minimise → define pocket → dock; kcal/mol or kJ/mol, pose images, drug-likeness |
+| CCX Dock | `dock/` | Draw → 3D → minimise → define pocket → dock; kcal/mol or kJ/mol, pose images, score breakdown, seed repeats, drug-likeness. `dock/test/benchmark.js` redocks a list of complexes and reports pose success and score-versus-experiment correlation (see the header of the script) |
 | CCX NMR Sim | `nmr/` | Draw → predicted 1H, 13C, DEPT-135, COSY, HSQC and HMBC spectra: shifts, multiplets, integrals, correlation tables, peak report, CSV and PNG export |
 | CCX NMR Read | `nmrread/` | Bruker or JCAMP-DX FID, or Bruker 2D ser (acqus optional) → processed 1D spectrum or 2D contour map (FT, phasing, baseline, referencing), peaks, integrals, ACS-style report, expansions, solvent suppression, PDF, SVG and PNG export |
 | CCX Protein | `protein/` | PDB file or ID → primary, secondary (DSSP-style) and tertiary structure, a molecular surface coloured by hydrophobicity or electrostatics, and template-based homology models (PDB download) |

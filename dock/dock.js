@@ -365,6 +365,33 @@ function mutate(x, lig, rnd) {
 }
 function rmsdPos(a, b, idx) { let s = 0; for (const i of idx) { const dx = a[3*i] - b[3*i], dy = a[3*i+1] - b[3*i+1], dz = a[3*i+2] - b[3*i+2]; s += dx*dx + dy*dy + dz*dz; } return Math.sqrt(s / idx.length); }
 
+/* Unweighted sums of the five Vina terms over all ligand-target atom pairs for a placed pose (pos = all-atom coordinates).
+   inter = W.g1*g1 + W.g2*g2 + W.rep*rep + W.hyd*hyd + W.hb*hb, which equals the exact inter energy. */
+function terms(lig, G, pos) {
+  const rec = G.rec; if (!rec) return null; const cell = exactCells(G), u = { g1: 0, g2: 0, rep: 0, hyd: 0, hb: 0, pairs: 0 };
+  for (const i of lig.heavy) { const T = lig.T[i], px = pos[3*i], py = pos[3*i+1], pz = pos[3*i+2], cx = Math.floor(px / CUT), cy = Math.floor(py / CUT), cz = Math.floor(pz / CUT);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const L = cell.get((cx + a) + ',' + (cy + b) + ',' + (cz + c)); if (!L) continue;
+      for (const j of L) { const dx = px - rec.X[3*j], dy = py - rec.X[3*j+1], dz = pz - rec.X[3*j+2], r2 = dx*dx + dy*dy + dz*dz; if (r2 >= CUT * CUT) continue;
+        const d = (Math.sqrt(r2) || 1e-9) - T.r - rec.R[j]; u.pairs++; u.g1 += Math.exp(-((d / 0.5) ** 2)); u.g2 += Math.exp(-(((d - 3) / 2) ** 2));
+        if (d < 0) u.rep += d * d;
+        if (T.hyd && rec.HY[j]) u.hyd += d <= 0.5 ? 1 : d < 1.5 ? 1.5 - d : 0;
+        if ((T.don && rec.AC[j]) || (T.acc && rec.DN[j])) u.hb += d <= -0.7 ? 1 : d < 0 ? -d / 0.7 : 0; } } }
+  return u;
+}
+/* Robustness of the pose ranking: the five weights are perturbed at random (by up to +-frac) and the poses re-ranked each time.
+   Returns per pose the mean rank and the fraction of re-weightings in which it came first. The intra term and rotor divisor are held fixed. */
+function rescoreRobust(modes, nrot, opt = {}) {
+  const n = opt.n ?? 200, frac = opt.frac ?? 0.3, rnd = mulberry(opt.seed ?? 4321);
+  if (modes.length < 2 || modes.some(m => !m.bd)) return null;
+  const mr = modes.map(() => 0), top = modes.map(() => 0), keys = ['g1', 'g2', 'rep', 'hyd', 'hb'], div = 1 + W.rot * nrot;
+  for (let t = 0; t < n; t++) {
+    const w = {}; keys.forEach(k => w[k] = W[k] * (1 + frac * (2 * rnd() - 1)));
+    const sc = modes.map(m => (keys.reduce((s, k) => s + w[k] * m.bd.u[k], 0) + m.bd.intra - m.bd.intraRef) / div), ord = sc.map((v, i) => i).sort((a, b) => sc[a] - sc[b]);
+    ord.forEach((i, r) => { mr[i] += r + 1; }); top[ord[0]]++;
+  }
+  return modes.map((m, i) => ({ meanRank: mr[i] / n, top1: top[i] / n }));
+}
+
 async function dockLigand(lig, G, opt = {}, cb = {}) {
   const sc = makeScorer(lig, G), runs = opt.runs ?? 8, effort = opt.effort ?? 1, steps = Math.round((opt.steps ?? (80 + 25 * lig.nt + 3 * lig.nh)) * effort);
   const maxModes = opt.modes ?? 9, range = opt.range ?? 3, seed = opt.seed ?? 1, T = opt.temp ?? 1.2, itMC = opt.itMC ?? 12;
@@ -393,9 +420,11 @@ async function dockLigand(lig, G, opt = {}, cb = {}) {
   const fin = G.rec ? ex : sc;
   const out = modes.map((m, k) => {
     fin.evaluate(m.x, null); const inter = fin.sc.inter, intra = fin.sc.intra, aff = (inter + intra - lig.intraRef) / (1 + W.rot * nrot);
-    const all = Float64Array.from(fin.place(m.x, true)); return { x: m.x, E: m.E, inter, intra, kcal: aff, kJ: aff * KCAL, pos: all, p: m.p };
+    const all = Float64Array.from(fin.place(m.x, true)); const u = G.rec ? terms(lig, G, all) : null, bd = u ? { u, g1: W.g1 * u.g1, g2: W.g2 * u.g2, rep: W.rep * u.rep, hyd: W.hyd * u.hyd, hb: W.hb * u.hb, inter, intra, intraRef: lig.intraRef, nrot, div: 1 + W.rot * nrot } : null;
+    return { x: m.x, E: m.E, inter, intra, kcal: aff, kJ: aff * KCAL, pos: all, p: m.p, bd };
   });
   out.sort((a, b) => a.kcal - b.kcal);
+  { const leaders = []; out.forEach(m => { let c = leaders.findIndex(L => rmsdPos(m.p, L.p, lig.heavy) < 2.0); if (c < 0) { leaders.push(m); c = leaders.length - 1; } m.cluster = c + 1; }); }
   out.forEach((m, k) => { m.rank = k + 1; m.rmsd = k === 0 ? 0 : rmsdPos(m.p, out[0].p, lig.heavy); });
   return { modes: out, nrot, steps, runs };
 }
@@ -475,6 +504,6 @@ function symRmsd(lig, pos, ref) {
   return Math.sqrt(best);
 }
 
-const API = { symRmsd, automorphisms, recRings, PIPI_CUT, PIPI_ANGLE, HYD_CUT, parsePDB, hetGroups, prepareReceptor, findPockets, boxFromPoints, ligandTypes, prepareLigand, buildGrids, makeScorer, dockLigand, interactions, TYPEDEF, W, KCAL, rmsdPos, centroid, WATER, STD };
+const API = { symRmsd, automorphisms, recRings, PIPI_CUT, PIPI_ANGLE, HYD_CUT, parsePDB, hetGroups, prepareReceptor, findPockets, boxFromPoints, ligandTypes, prepareLigand, buildGrids, makeScorer, dockLigand, terms, rescoreRobust, interactions, TYPEDEF, W, KCAL, rmsdPos, centroid, WATER, STD };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.Dock = API;
 })(typeof window !== 'undefined' ? window : globalThis);

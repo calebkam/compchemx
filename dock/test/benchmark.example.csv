@@ -1,0 +1,3 @@
+# Benchmark manifest: pdb,ligand,chain,exp_dG,pK,name
+pdb,ligand,chain,exp_dG,pK,name
+../data/1iep.pdb,../data/imatinib.sdf,,,,Abl kinase with imatinib (bundled example)

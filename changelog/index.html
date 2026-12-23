@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title data-brand="platform" data-brand-suffix=" Changelog and References">CompChemX Changelog and References</title>
-<link rel="icon" href="../shared/favicon.svg?v=0.9.2b" type="image/svg+xml">
+<link rel="icon" href="../shared/favicon.svg?v=0.10.0" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
-<script src="../shared/theme.js?v=0.9.2b"></script>
-<script src="../shared/brand.js?v=0.9.2b"></script>
-<script src="../shared/versions.js?v=0.9.2b"></script>
+<script src="../shared/theme.js?v=0.10.0"></script>
+<script src="../shared/brand.js?v=0.10.0"></script>
+<script src="../shared/versions.js?v=0.10.0"></script>
 <meta name="color-scheme" content="dark light">
 <style>
 :root{
@@ -88,7 +88,16 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);color:v
 /* Newest release first inside each tool. rel = [heading, date, [items]] */
 const LOG = [
   { id: "site", name: cpName("site"), rel: [
-    ["0.9.2b", "2026-12-23", ["Draw: With the Carbon atom tool, clicking a bond cycles it single, double, triple, single.", "Draw: The single bond tool now also cycles single, double, triple, single (it previously toggled between single and double only)."]],
+    ["0.10.0", "2026-12-23", [
+        "Dock: Repeat the search with different seeds (off, 2, 3 or 5). The best result is kept, and the best scores of the seeds are reported with their mean, SD and spread. A spread over 0.2 kcal/mol is flagged as not converged. With 2 seeds this is a convergence check.",
+        "Dock: Score breakdown for each pose, showing the five Vina terms (gauss1, gauss2, repulsion, hydrophobic, H-bond), the inter- and intra-molecular energies, the rotatable-bond divisor and the raw energy before the divisor. The same values are added to the CSV export.",
+        "Dock: Ranking check re-ranks the poses 200 times with the five term weights varied by up to 30% and reports how often each pose comes first.",
+        "Dock: Poses are grouped into clusters (heavy-atom RMSD of 2 Å), shown on each pose and in the CSV export.",
+        "Dock: Overlay button in the results view shows the best pose of every other docked compound in the same site, in different colours.",
+        "Dock: Use Vina defaults sets exhaustiveness 8, 9 poses, a 3 kcal/mol range, a 0.375 Å grid and one seed, for comparing with Vina or PyRx runs.",
+        "Dock: The CSV export includes the search settings used (exhaustiveness, effort, seeds, grid spacing, energy range, poses kept). A note under the energy range setting says what it does.",
+        "Dock: Added a benchmark script (dock/test/benchmark.js) that redocks the crystal ligand of each complex in a list and reports top-pose success within 2 Å and, where experimental affinities are given, the correlation of score with experiment."]],
+      ["0.9.2b", "2026-12-23", ["Draw: With the Carbon atom tool, clicking a bond cycles it single, double, triple, single.", "Draw: The single bond tool now also cycles single, double, triple, single (it previously toggled between single and double only)."]],
       ["0.9.2a", "2026-12-18", ["Protein: Load a docked ligand SDF (from Dock or any docking program) and review its pose in the protein. Several poses can be shown at once in different colours.", "Protein: Compare docked poses with a reference ligand (a ligand in the loaded structure, or another loaded pose) and report the heavy-atom RMSD, with symmetry-equivalent atoms matched. Green up to 1.8 Å, yellow 1.81 to 2.2 Å, red above 2.2 Å."]],
       ["0.9.2", "2026-12-18", ["Draw, Dock and Print: Drag and drop a file onto the page to import it. Draw reads MOL, SDF, SMILES and CompChemX files. Dock reads PDB files as the target and SDF or MOL files as ligands. Print reads PDB, SDF, MOL, MOL2 and XYZ files.", "Draw: Fixed molfiles with a blank title line being rejected as not V2000 when imported."]],
       ["0.9.1", "2026-12-18", ["Draw: Added a Lasso tool (L) for selecting by drawing a freehand loop. Hold Shift to add to the current selection.", "Draw: Molfile export can now export only the selected compound, as a .mol file."]],
